@@ -40,7 +40,8 @@ can run any community.
 - Threads: create, reply, edit, lock, sticky, delete (soft-delete with a
   reason, author attribution preserved).
 - Posts: BBCode formatting with a toolbar and live preview, smilies, a single
-  attached image, quoting another post, edit history, like/unlike.
+  attached image, quoting another post, edit history, like/unlike (updates in
+  place, without reloading the page).
 - **Spoilers**: `[spoiler]text[/spoiler]` or `[spoiler=Title]text[/spoiler]`
   hides text in a box the reader clicks to open. Spoiler text stays hidden in
   plain-text summaries too (notifications, recent posts).
@@ -104,6 +105,7 @@ can run any community.
 - **Remember me** on login: ticked, the member stays signed in on that
   device (30 days from their last visit by default); unticked, they're
   signed out when the browser closes.
+- Logging in returns the member to the page that asked them to.
 - Registration, login, password reset (emailed link — logged to console in
   the absence of a configured SMTP server), profile editing, avatar upload,
   and an optional birthday (day and month, year optional).
@@ -234,6 +236,7 @@ can run any community.
   served at `/_mods/{modId}/...` while the mod is enabled.
 
 ### Appearance
+- A home icon at the start of the navbar menu returns to the home page.
 - Light and dark theme, toggled from the navbar and remembered per-browser
   (no account setting), with no flash-of-wrong-theme on load.
 - Footer shows the running app's version (read from the build's assembly
@@ -346,6 +349,36 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.4.2
+
+New features:
+
+- **Likes update in place.** Liking or unliking a post updates its button
+  and the discussion's like total without reloading the page. If the
+  member's session has ended they're sent to the login page, and any other
+  failure is shown under the post's header. Without JavaScript the button
+  posts the form and reloads the page, as before.
+- **Home icon.** The navbar menu now starts with a home icon linking to the
+  home page, for anyone who doesn't realize the logo does too. In the
+  collapsed menu on a phone it's labelled "Home".
+
+Fixes:
+
+- **Logging in went to the home page** instead of back to the page that
+  asked the member to log in. The login page now keeps the return address,
+  including after a mistyped password, and someone already signed in who
+  opens such a link goes straight to it. Only addresses on this site are
+  followed.
+- **Signed-out form posts** (a reply or a vote sent after the session
+  ended, say) now return the member to the page the form was on once
+  they've logged in, rather than to an address that only accepts the form,
+  or to the home page if the browser doesn't say which page that was.
+
+Upgrading from v1.4.1: deploy the new build of the App and API, including
+the App's `wwwroot` folder. There are no database changes, so `install.ps1`
+doesn't need to be run again, and no configuration changes. Mods don't need
+rebuilding; ModKit is unchanged at 1.3.0.
 
 ### v1.4.1
 

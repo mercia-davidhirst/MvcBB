@@ -261,22 +261,48 @@ namespace MvcBB.App.Controllers
             return RedirectToAction(nameof(Details), new { id = threadId });
         }
 
+        /// <summary>
+        /// Likes or unlikes a post. A normal form post redirects back to the
+        /// post; a request from post-likes.js (marked X-Requested-With) gets
+        /// { liked, likeCount } back so the button can be updated in place. For
+        /// those requests the cookie handler already answers 401, rather than
+        /// redirecting, when the member isn't signed in.
+        /// </summary>
         [HttpPost]
         [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> LikePost(int id, int threadId)
         {
+            var isAjax = Request.Headers.XRequestedWith == "XMLHttpRequest";
+
             try
             {
-                await _threadService.ToggleLikeAsync(id);
+                var (liked, likeCount) = await _threadService.ToggleLikeAsync(id);
+                if (isAjax)
+                {
+                    return Json(new { liked, likeCount });
+                }
             }
             catch (SessionExpiredException)
             {
+                if (isAjax)
+                {
+                    // Sign out and leave the message for the login page, which
+                    // the script then opens.
+                    await this.RedirectToSessionExpired();
+                    return Unauthorized();
+                }
+
                 return await this.RedirectToSessionExpired();
             }
             catch (ServiceException ex)
             {
                 _logger.LogError(ex, "Failed to toggle like on post {PostId}", id);
+                if (isAjax)
+                {
+                    return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message });
+                }
+
                 TempData["Error"] = ex.Message;
             }
 

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using MvcBB.App.Extensions;
 using MvcBB.App.Filters;
@@ -156,6 +157,20 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         // demoting or a password change ends it straight away - see
         // CookieSessionValidator.
         options.Events.OnValidatePrincipal = CookieSessionValidator.ValidateAsync;
+        // The default return address is the request itself, which doesn't work
+        // for a form post - see GetReturnUrl.
+        var redirectToLogin = options.Events.OnRedirectToLogin;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            var request = context.Request;
+            var returnUrl = request.GetReturnUrl();
+            var query = returnUrl == null
+                ? QueryString.Empty
+                : QueryString.Create(context.Options.ReturnUrlParameter, returnUrl);
+            context.RedirectUri = UriHelper.BuildAbsolute(
+                request.Scheme, request.Host, request.PathBase, context.Options.LoginPath, query);
+            return redirectToLogin(context);
+        };
     });
 
 // Add authorization policies

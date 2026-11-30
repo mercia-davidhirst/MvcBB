@@ -44,12 +44,16 @@ namespace MvcBB.App.Controllers
             _bbCodeService = bbCodeService;
         }
 
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl = null)
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Index", "Home");
+                return RedirectToLocal(returnUrl);
             }
+
+            // The login form posts this back, so the member ends up where they
+            // were heading.
+            ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
@@ -57,6 +61,9 @@ namespace MvcBB.App.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(UserLoginRequest request, string? returnUrl = null)
         {
+            // Kept for a re-shown form, so a mistyped password doesn't lose it.
+            ViewData["ReturnUrl"] = returnUrl;
+
             if (!ModelState.IsValid)
             {
                 return View(request);

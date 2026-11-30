@@ -158,7 +158,7 @@
     <div class="d-flex flex-wrap align-items-center gap-4 text-muted mb-4 small">
         <span><i class="bi bi-chat-left-text"></i> @Model.ReplyCount @(Model.ReplyCount == 1 ? "Reply" : "Replies")</span>
         <span><i class="bi bi-eye"></i> @Model.ViewCount @(Model.ViewCount == 1 ? "View" : "Views")</span>
-        <span><i class="bi bi-hand-thumbs-up"></i> @Model.TotalLikes @(Model.TotalLikes == 1 ? "Like" : "Likes")</span>
+        <span><i class="bi bi-hand-thumbs-up"></i> <span id="threadLikeTotal" data-count="@Model.TotalLikes">@Model.TotalLikes @(Model.TotalLikes == 1 ? "Like" : "Likes")</span></span>
         <span><i class="bi bi-people"></i> @Model.ParticipantCount @(Model.ParticipantCount == 1 ? "Participant" : "Participants")</span>
         @if (!string.IsNullOrEmpty(Model.LastPostByUsername))
         {
@@ -318,7 +318,8 @@
                         <div class="post-actions">
                             @if (User.Identity?.IsAuthenticated == true)
                             {
-                                <form asp-action="LikePost" asp-route-id="@post.Id" asp-route-threadId="@Model.Id" method="post" class="d-inline">
+                                <form asp-action="LikePost" asp-route-id="@post.Id" asp-route-threadId="@Model.Id" method="post" class="d-inline like-form"
+                                      data-login-url="@Url.Action("Login", "Account", new { returnUrl = Url.Action("Details", new { id = Model.Id, postId = post.Id }) + $"#post-{post.Id}" })">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn btn-sm btn-primary">
                                         <i class="bi bi-hand-thumbs-up@(post.IsLikedByCurrentUser ? "-fill" : "")"></i>
@@ -457,6 +458,7 @@
 
 @section Scripts {
     <script src="~/js/thread-reading.js" asp-append-version="true"></script>
+    <script src="~/js/post-likes.js" asp-append-version="true"></script>
     <script>
         let previewVisible = true;
 

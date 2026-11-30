@@ -147,6 +147,14 @@
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
+                            @* The logo links home too, but that isn't obvious to everyone.
+                               The collapsed menu has room to name it. *@
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index"
+                               title="Home" aria-label="Home">
+                                <i class="bi bi-house-door"></i><span class="d-sm-none"> Home</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-controller="Boards" asp-action="Index">Boards</a>
                         </li>
                         <li class="nav-item">
