@@ -15,7 +15,8 @@ namespace MvcBB.App.Services
     /// issued (see JwtTokenService.CheckUserSession in MvcBB.API), so asking
     /// the API "is this token still good?" answers "is this session still
     /// good?". If it isn't, the cookie is thrown away and the member is signed
-    /// out.
+    /// out. The cookie's user id, username and role must also match the
+    /// token's.
     ///
     /// A "Remember me" session also carries a refresh token. When its API
     /// token is about to run out (or has been refused), the refresh token is
@@ -24,9 +25,11 @@ namespace MvcBB.App.Services
     /// demotion, password change or sign-out still ends a remembered session
     /// straight away.
     ///
-    /// If the API can't be reached at all, the session is left alone for that
-    /// request: every API call the page makes with the token is still checked,
-    /// and signing everyone out during an API restart would be worse.
+    /// A sign-in only counts once the API has accepted its token. If the API
+    /// can't be reached, or answers with anything but a yes or a no (a server
+    /// error, say), the request is handled as a guest's, because a cookie
+    /// nobody has vouched for could be forged. The cookie is kept, so the
+    /// member is signed in again as soon as the API answers.
     /// </summary>
     public static class CookieSessionValidator
     {
@@ -64,6 +67,14 @@ namespace MvcBB.App.Services
                 }
             }
 
+            // The API is only asked about the token, so the rest of the cookie
+            // has to say the same thing as the token - see ApiTokenIdentity.
+            if (ApiTokenIdentity.Read(token)?.Matches(context.Principal) != true)
+            {
+                await RejectAsync(context);
+                return;
+            }
+
             var services = context.HttpContext.RequestServices;
             var httpClient = services.GetRequiredService<IHttpClientFactory>().CreateClient("MvcBBApi");
 
@@ -77,12 +88,18 @@ namespace MvcBB.App.Services
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
                 services.GetRequiredService<ILogger<CookieSessionMarker>>()
-                    .LogWarning(ex, "Could not reach the API to check a session; leaving it in place for this request.");
+                    .LogWarning(ex, "Could not reach the API to check a session; ignoring the sign-in for this request.");
+                Ignore(context);
                 return;
             }
 
             using (response)
             {
+                if (response.IsSuccessStatusCode)
+                {
+                    return;
+                }
+
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 {
                     // A remembered session gets one go at renewing (its token may
@@ -91,12 +108,23 @@ namespace MvcBB.App.Services
                     var status = refreshToken != null
                         ? await RenewAsync(context, refreshToken)
                         : SessionRefreshStatus.Ended;
-                    if (status == SessionRefreshStatus.Ended)
+                    switch (status)
                     {
-                        await RejectAsync(context);
+                        case SessionRefreshStatus.Renewed:
+                            return;
+                        case SessionRefreshStatus.Ended:
+                            await RejectAsync(context);
+                            return;
                     }
                 }
+                else
+                {
+                    services.GetRequiredService<ILogger<CookieSessionMarker>>()
+                        .LogWarning("The API answered {StatusCode} to a session check; ignoring the sign-in for this request.", (int)response.StatusCode);
+                }
             }
+
+            Ignore(context);
         }
 
         private static async Task<SessionRefreshStatus> RenewAsync(CookieValidatePrincipalContext context, string refreshToken)
@@ -105,7 +133,10 @@ namespace MvcBB.App.Services
             var result = await refresher.RefreshAsync(
                 refreshToken,
                 context.HttpContext.Connection.RemoteIpAddress?.ToString(),
-                context.HttpContext.RequestAborted);
+                // Not RequestAborted: the API spends the old token as soon as it
+                // gets it, so if the browser gives up part way we still need the
+                // new pair, to hand to its next request (see SessionRefresher).
+                CancellationToken.None);
 
             if (result.Status == SessionRefreshStatus.Renewed && result.Response != null)
             {
@@ -118,6 +149,11 @@ namespace MvcBB.App.Services
             return result.Status;
         }
 
+        // Not confirmed either way: a guest for this request, with the cookie
+        // kept for the next one.
+        private static void Ignore(CookieValidatePrincipalContext context) => context.RejectPrincipal();
+
+        // The session is over: a guest from now on, and the cookie is deleted.
         private static async Task RejectAsync(CookieValidatePrincipalContext context)
         {
             context.RejectPrincipal();

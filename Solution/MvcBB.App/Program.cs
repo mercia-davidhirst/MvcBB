@@ -35,6 +35,10 @@ var mvcBuilder = builder.Services.AddControllersWithViews(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 
+// Keep the cookie encryption keys across restarts, or every restart signs
+// everyone out - see Extensions/DataProtectionExtensions.cs.
+var keyStoreWarning = builder.Services.AddPersistentDataProtection(builder.Configuration, builder.Environment.ContentRootPath);
+
 // Mod framework: discover drop-in mod assemblies from a "Mods" folder next
 // to this process's own build output - the App-side counterpart of
 // MvcBB.API's own mod loader. A mod's controllers *and* precompiled Razor
@@ -199,6 +203,11 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+if (keyStoreWarning != null)
+{
+    app.Logger.LogWarning("{KeyStoreWarning}", keyStoreWarning);
+}
 
 // Build the slot registry now, so a broken mod contribution is logged at
 // startup rather than on the first page view.

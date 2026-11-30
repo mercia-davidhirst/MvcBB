@@ -421,3 +421,6 @@ FodyWeavers.xsd
 # Local legacy-forum DB dumps used for migration testing - these are large
 # (100s of MB) and exceed GitHub's file size limit, so they stay local only.
 /Database/Archive/
+
+# The App's cookie encryption keys (created at run time; never commit them)
+**/App_Data/DataProtection-Keys/

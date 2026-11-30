@@ -342,6 +342,15 @@ direct database access and calls the API over HTTP. With the default
   id/secret, optional `Turnstile` keys, and `Navigation:MaxModLinks` (how
   many mod links the navbar shows before the rest go into a "More" menu,
   default 3).
+- `DataProtection:KeysPath` (App, default `App_Data/DataProtection-Keys`):
+  the folder for the keys that encrypt sign-in cookies, relative to the App's
+  folder or absolute. It must be writable by the App, kept across deployments
+  and never served to the web. Deleting it signs everyone out. On Windows the
+  key files are encrypted for that machine, so moving to another server also
+  signs everyone out once. Elsewhere they're stored unencrypted, so restrict
+  who can read the folder. If the App runs on more than one server, they
+  need to share these keys, which this setting alone covers only where the
+  files aren't machine-encrypted.
 - For SQL Server or PostgreSQL, deploy the schema first with the
   `install.ps1` script in `Database/SQL` or `Database/PostGresSql`.
 
@@ -349,6 +358,41 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.4.3
+
+Fixes:
+
+- **Everyone was signed out when the App restarted**, "Remember me" or not,
+  on hosts (typically IIS shared hosting) where ASP.NET Core can only keep
+  its cookie encryption keys in memory. An app pool recycle or idle shutdown
+  was enough. The App now keeps the keys in `App_Data/DataProtection-Keys`
+  (see `DataProtection:KeysPath` under Configuration).
+- **An abandoned page load could end a remembered sign-in.** If the browser
+  gave up on a request while the App was renewing the session, the old
+  refresh token could be spent without the new one being kept. The renewal
+  now always finishes.
+- **A sign-in cookie must now match its API token.** The App asked the API
+  only whether the token inside the cookie was still good, so someone holding
+  the cookie encryption keys could have paired a genuine token with another
+  member's name or a higher role, opening pages the App guards itself. A
+  cookie whose user id, username or role differs from its token's is now
+  signed out.
+- **A sign-in now counts only once the API has accepted it.** When the API
+  couldn't be reached, or answered a session check with a server error, the
+  cookie was trusted unchecked. The App now treats that request as a guest's
+  and keeps the cookie, so the member is signed in again as soon as the API
+  answers.
+
+Upgrading from v1.4.2: deploy the new build of the App and API. There are no
+database changes, so `install.ps1` doesn't need to be run again, and no
+configuration changes are required. The App's account needs write access to
+its `App_Data` folder (the App logs a warning at startup if it can't write
+the keys), and later deployments must leave `App_Data/DataProtection-Keys`
+in place. Everyone has to log in once more after this upgrade. If your API
+appsettings.json predates v1.4.1, check `Jwt:RefreshTokenExpirationDays`: it
+used to be set to 7. Mods don't need rebuilding; ModKit is unchanged at
+1.3.0.
 
 ### v1.4.2
 

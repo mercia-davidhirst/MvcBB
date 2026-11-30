@@ -53,7 +53,9 @@ namespace MvcBB.App.Services
 
         /// <summary>
         /// The same principal with new API tokens swapped in. A null refresh
-        /// token keeps the one the session already has.
+        /// token keeps the one the session already has. The user id, username
+        /// and role follow the new token, so the two still match even if one
+        /// of them changed since the member signed in.
         /// </summary>
         public static ClaimsPrincipal WithTokens(ClaimsPrincipal principal, SessionTokens tokens, bool removeMustChangePassword = false)
         {
@@ -63,6 +65,14 @@ namespace MvcBB.App.Services
                 .Where(c => !(removeMustChangePassword && c.Type == MustChangePasswordClaim))
                 .Select(c => new Claim(c.Type, c.Value))
                 .ToList();
+
+            if (ApiTokenIdentity.Read(tokens.Token) is { } identity)
+            {
+                claims.RemoveAll(c => c.Type is ClaimTypes.NameIdentifier or ClaimTypes.Name or ClaimTypes.Role);
+                claims.Add(new Claim(ClaimTypes.NameIdentifier, identity.UserId));
+                claims.Add(new Claim(ClaimTypes.Name, identity.Username));
+                claims.Add(new Claim(ClaimTypes.Role, identity.Role));
+            }
 
             AddTokenClaims(claims, keptRefresh == null ? tokens : tokens with { RefreshToken = keptRefresh });
             return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));

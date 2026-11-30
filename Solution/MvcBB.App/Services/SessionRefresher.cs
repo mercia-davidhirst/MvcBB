@@ -18,7 +18,7 @@ namespace MvcBB.App.Services
 
         /// <summary>
         /// Couldn't tell (API unreachable, or another request is renewing the
-        /// same session). Leave the session as it is for this request.
+        /// same session). Keep the cookie as it is.
         /// </summary>
         Unavailable
     }
@@ -106,7 +106,7 @@ namespace MvcBB.App.Services
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
             {
-                _logger.LogWarning(ex, "Could not reach the API to renew a remembered session; leaving it in place for this request.");
+                _logger.LogWarning(ex, "Could not reach the API to renew a remembered session; keeping its cookie.");
                 return new SessionRefreshResult(SessionRefreshStatus.Unavailable);
             }
         }
