@@ -146,6 +146,9 @@ builder.Services.AddScoped<IModerationService, ModerationService>();
 builder.Services.AddSingleton<SessionRefresher>();
 // Recent visitors for the home page "Who's online" card - see OnlineVisitorMiddleware.
 builder.Services.AddSingleton<OnlineVisitorTracker>();
+// Recent requests for the admin Traffic page - see TrafficLogMiddleware.
+builder.Services.Configure<TrafficLogOptions>(builder.Configuration.GetSection(TrafficLogOptions.SectionName));
+builder.Services.AddSingleton<TrafficLog>();
 
 // Add authentication - the App authenticates browser sessions with a cookie;
 // the JWTs issued by MvcBB.API are only ever used for the App's own outbound
@@ -241,6 +244,8 @@ app.UseCors("DefaultPolicy");
 app.UseRouting();
 
 app.UseAuthentication();
+// Ahead of authorization, so requests it turns away are logged too.
+app.UseMiddleware<TrafficLogMiddleware>();
 app.UseAuthorization();
 
 // Add custom middleware

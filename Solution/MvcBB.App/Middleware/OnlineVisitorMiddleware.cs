@@ -1,6 +1,3 @@
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using MvcBB.App.Services;
 
 namespace MvcBB.App.Middleware;
@@ -13,6 +10,12 @@ namespace MvcBB.App.Middleware;
 /// </summary>
 public class OnlineVisitorMiddleware
 {
+    /// <summary>
+    /// Set in <see cref="HttpContext.Items"/> once a request has been counted,
+    /// so the admin Traffic page can show which requests were.
+    /// </summary>
+    public const string CountedItemKey = "MvcBB.App.CountedAsOnline";
+
     private readonly RequestDelegate _next;
     private readonly OnlineVisitorTracker _tracker;
 
@@ -45,34 +48,23 @@ public class OnlineVisitorMiddleware
         }
 
         var now = DateTime.UtcNow;
+        var visitor = VisitorIdentity.From(context);
         var userAgent = context.Request.Headers.UserAgent.ToString();
         var ip = context.Connection.RemoteIpAddress?.ToString();
 
-        var userId = context.User.Identity?.IsAuthenticated == true
-            ? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            : null;
+        switch (visitor.Kind)
+        {
+            case OnlineVisitorKind.Member:
+                _tracker.RecordMember(visitor.UserId!, VisitorIdentity.GuestHash(ip, userAgent), now);
+                break;
+            case OnlineVisitorKind.Bot:
+                _tracker.RecordBot(visitor.Name!, ip, now);
+                break;
+            default:
+                _tracker.RecordGuest(VisitorIdentity.GuestHash(ip, userAgent), now);
+                break;
+        }
 
-        if (!string.IsNullOrEmpty(userId))
-        {
-            _tracker.RecordMember(userId, GuestKey(ip, userAgent), now);
-        }
-        else if (BotDetector.IsBot(userAgent, out var botName))
-        {
-            _tracker.RecordBot(botName, ip, now);
-        }
-        else
-        {
-            _tracker.RecordGuest(GuestKey(ip, userAgent), now);
-        }
-    }
-
-    /// <summary>
-    /// A guest's key: a short hash of their IP address and user agent, so the
-    /// tracker never holds either one as it is and no cookie is needed.
-    /// </summary>
-    internal static string GuestKey(string? ip, string userAgent)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes((ip ?? string.Empty) + "|" + userAgent));
-        return Convert.ToHexString(bytes, 0, 12);
+        context.Items[CountedItemKey] = true;
     }
 }

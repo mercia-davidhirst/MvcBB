@@ -53,24 +53,34 @@ namespace MvcBB.App.Services
 
         public void RecordMember(string userId, string? guestKey, DateTime nowUtc)
         {
-            Record("m:" + userId, new Entry(OnlineVisitorKind.Member, null, nowUtc), nowUtc, always: true);
+            Record(VisitorIdentity.MemberKey(userId), new Entry(OnlineVisitorKind.Member, null, nowUtc), nowUtc, always: true);
 
             // The same browser was a guest a moment ago (they've just signed
             // in): stop counting it twice.
             if (guestKey != null)
             {
-                _visitors.TryRemove("g:" + guestKey, out _);
+                _visitors.TryRemove(VisitorIdentity.GuestKey(guestKey), out _);
             }
         }
 
         public void RecordGuest(string guestKey, DateTime nowUtc) =>
-            Record("g:" + guestKey, new Entry(OnlineVisitorKind.Guest, null, nowUtc), nowUtc, always: false);
+            Record(VisitorIdentity.GuestKey(guestKey), new Entry(OnlineVisitorKind.Guest, null, nowUtc), nowUtc, always: false);
 
         public void RecordBot(string botName, string? ipAddress, DateTime nowUtc) =>
-            Record("b:" + botName + "|" + ipAddress, new Entry(OnlineVisitorKind.Bot, botName, nowUtc), nowUtc, always: false);
+            Record(VisitorIdentity.BotKey(botName, ipAddress), new Entry(OnlineVisitorKind.Bot, botName, nowUtc), nowUtc, always: false);
 
         /// <summary>A member signed out: stop counting them as online straight away.</summary>
-        public void RemoveMember(string userId) => _visitors.TryRemove("m:" + userId, out _);
+        public void RemoveMember(string userId) => _visitors.TryRemove(VisitorIdentity.MemberKey(userId), out _);
+
+        /// <summary>
+        /// Whether the card is counting this visitor (see <see cref="VisitorIdentity.Key"/>).
+        /// </summary>
+        public bool IsOnline(string visitorKey, int windowMinutes, DateTime nowUtc)
+        {
+            windowMinutes = Math.Clamp(windowMinutes, 1, (int)MaxWindow.TotalMinutes);
+            return _visitors.TryGetValue(visitorKey, out var entry)
+                && entry.LastSeenUtc >= nowUtc.AddMinutes(-windowMinutes);
+        }
 
         public OnlineVisitorsSnapshot GetSnapshot(int windowMinutes, DateTime nowUtc)
         {

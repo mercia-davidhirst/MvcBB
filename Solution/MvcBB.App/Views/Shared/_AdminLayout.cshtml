@@ -99,6 +99,13 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link @(currentController == "Traffic" ? "active" : "")"
+                           asp-controller="Traffic" asp-action="Index">
+                            <i class="bi bi-activity me-2"></i>
+                            Traffic
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link @(ViewContext.RouteData.Values["Controller"]?.ToString() == "Account" && (ViewContext.RouteData.Values["Action"]?.ToString() is "Users" or "ManageUser" or "CreateUser") ? "active" : "")"
                            asp-controller="Account" asp-action="Users">
                             <i class="bi bi-people me-2"></i>

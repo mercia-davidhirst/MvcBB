@@ -110,6 +110,16 @@
     <div class="col">
         <div class="card h-100">
             <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-activity me-2"></i>Traffic</h5>
+                <p class="card-text text-muted">See recent requests: who made them (members, guests and bots), their IP addresses and browsers, and how they were answered.</p>
+                <a asp-controller="Traffic" asp-action="Index" class="btn btn-outline-primary btn-sm">View Traffic</a>
+                <a asp-controller="Traffic" asp-action="Index" asp-route-view="visitors" class="btn btn-outline-secondary btn-sm">Visitors</a>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body">
                 <h5 class="card-title"><i class="bi bi-people me-2"></i>Users</h5>
                 <p class="card-text text-muted">Manage member accounts, roles, and anonymization.</p>
                 <a asp-controller="Account" asp-action="Users" class="btn btn-outline-primary btn-sm">Manage Users</a>

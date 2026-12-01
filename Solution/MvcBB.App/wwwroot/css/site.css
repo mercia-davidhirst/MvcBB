@@ -44,8 +44,12 @@ body {
 /* BBCode and Smilie Styles */
 .smilie {
     display: inline-block;
-    width: 20px;
-    height: 20px;
+    /* Show smilies at their natural size and aspect ratio. Anything larger
+       than 300x300 is scaled down proportionally. */
+    height: auto;
+    width: auto;
+    max-width: min(300px, 100%);
+    max-height: 300px;
     vertical-align: text-bottom;
     margin: 0 2px;
 }
@@ -71,8 +75,8 @@ body {
 }
 
 .bbcode-toolbar .smilie-btn img {
-    width: 16px;
     height: 16px;
+    width: auto;
 }
 
 /* Smilie picker modal grid buttons - distinct from the small inline toolbar
@@ -84,8 +88,8 @@ body {
 }
 
 .smilie-grid-btn img {
-    width: 20px;
     height: 20px;
+    width: auto;
 }
 
 .smilie-grid-btn .smilie-btn-label {

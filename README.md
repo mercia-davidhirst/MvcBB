@@ -164,8 +164,19 @@ can run any community.
 
 ### Site administration
 - Admin dashboard linking every management area: Announcements, BBCode,
-  Boards, Email Users, Moderation, Ranks, Reports, Settings, Smilies, Users,
-  Word Filter, plus Mods.
+  Boards, Email Users, Moderation, Ranks, Reports, Settings, Smilies, Traffic,
+  Users, Word Filter, plus Mods.
+- **Traffic**: the recent page requests, each with its time, member, guest or
+  bot classification (bots are recognised by their user agent), IP address,
+  user agent, method and path, referrer, response status and time taken. A
+  Visitors view rolls them up per visitor (requests, errors, first and last
+  seen, and whether "Who's online" is counting them), with totals, the busiest
+  paths, addresses and user agents, filters by classification, status, period
+  and text, and a "Clear log" button. Only administrators can see it. It is
+  kept in the App's memory only, for a limited number of requests and hours
+  (see `Traffic` under Configuration), and query string values other than
+  simple paging and sorting ones are hidden, so reset tokens, search words and
+  the like are never recorded.
 - **Announcements**: site-wide banners shown on every page, each with an
   active flag, sort order and optional start/end dates.
 - Display settings: site name/title/logo, welcome message, threads-per-page,
@@ -342,6 +353,13 @@ direct database access and calls the API over HTTP. With the default
   id/secret, optional `Turnstile` keys, and `Navigation:MaxModLinks` (how
   many mod links the navbar shows before the rest go into a "More" menu,
   default 3).
+- `Traffic` (App) controls the admin Traffic page's log: `Enabled` (default
+  `true`), `MaxEntries` (default 5000, 100 to 20000) and `RetentionHours`
+  (default 24, 1 to 168). The oldest requests are dropped once either limit
+  is reached. The log is held in memory, so it empties when the App restarts
+  (including an app pool recycle or idle shutdown), and each App instance has
+  its own. It holds IP addresses and user agents, which count as personal
+  data in many places, so mention it in your privacy notice, or turn it off.
 - `DataProtection:KeysPath` (App, default `App_Data/DataProtection-Keys`):
   the folder for the keys that encrypt sign-in cookies, relative to the App's
   folder or absolute. It must be writable by the App, kept across deployments
@@ -358,6 +376,26 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.4.4
+
+New features:
+
+- **Admin > Traffic** shows the recent requests behind the "Who's online"
+  numbers: IP address, user agent, member/guest/bot classification, method
+  and path, referrer, response status, time taken and last seen, as a list of
+  requests or rolled up per visitor, with filters and a search. It's linked
+  from the Admin Dashboard, the navbar's Admin menu and the admin sidebar.
+  The log is kept in the App's memory only, 5000 requests and 24 hours at
+  most by default (see `Traffic` under Configuration).
+
+Upgrading from v1.4.3: deploy the new build of the App and API, copying the
+whole publish output (the `.gz` and `.br` copies of the static files
+included). There are no database changes, so `install.ps1` doesn't need to be
+run again, and no configuration changes are required: without a `Traffic`
+section in the App's appsettings.json the defaults apply. Keep
+`App_Data/DataProtection-Keys` in place. Mods don't need rebuilding; ModKit
+is unchanged at 1.3.0.
 
 ### v1.4.3
 

@@ -1,0 +1,389 @@
+@using MvcBB.App.Services
+@model TrafficViewModel
+@{
+    ViewData["Title"] = "Traffic";
+    Layout = "_AdminLayout";
+    var filter = Model.Filter;
+    var visitorsView = filter.IsVisitorsView;
+
+    // Every time on the page, to the second, in the forum's time zone.
+    var times = new Dictionary<DateTime, string>();
+    foreach (var utc in Model.PageRequests.Select(e => e.TimeUtc)
+                 .Concat(Model.PageVisitors.SelectMany(v => new[] { v.FirstSeenUtc, v.LastSeenUtc })))
+    {
+        times[utc] = (await Html.ToForumTimeAsync(utc)).ToString("d MMM HH:mm:ss");
+    }
+
+    string KindClass(OnlineVisitorKind kind) => kind switch
+    {
+        OnlineVisitorKind.Member => "bg-primary",
+        OnlineVisitorKind.Bot => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+
+    string StatusClass(int status) => status switch
+    {
+        >= 500 => "bg-danger",
+        >= 400 => "bg-warning text-dark",
+        >= 300 => "bg-secondary",
+        _ => "bg-success"
+    };
+
+    var periods = new[] { (15, "Last 15 minutes"), (60, "Last hour"), (360, "Last 6 hours"), (1440, "Last 24 hours") };
+}
+
+@if (!Model.Enabled)
+{
+    <div class="alert alert-info">
+        Traffic logging is turned off. To turn it on, set <code>Traffic:Enabled</code> to <code>true</code> in the
+        App's appsettings.json and restart the App.
+    </div>
+    return;
+}
+
+<p class="text-muted">
+    The last @Model.MaxEntries.ToString("N0") page requests from the past @Model.RetentionHours
+    @(Model.RetentionHours == 1 ? "hour" : "hours"), at most. They're held only in the App's memory, so the list starts
+    again when the App restarts. Images, stylesheets and scripts aren't listed.
+    @if (Model.OldestUtc is { } oldest)
+    {
+        <text>Holding @Model.HeldRequests.ToString("N0") since @(await Html.FormatDateTimeAsync(oldest)).</text>
+    }
+</p>
+
+<div class="alert alert-secondary py-2">
+    <strong>Who's online now</strong> (last @Model.Online.WindowMinutes minutes):
+    @Model.Online.Members @(Model.Online.Members == 1 ? "member" : "members"),
+    @Model.Online.Guests @(Model.Online.Guests == 1 ? "guest" : "guests"),
+    @Model.Online.Bots @(Model.Online.Bots == 1 ? "bot" : "bots").
+    <a class="alert-link" asp-action="Index" asp-route-view="visitors" asp-route-minutes="@Model.Online.WindowMinutes">Who they are</a>
+</div>
+
+<form method="get" asp-action="Index" asp-antiforgery="false" class="row g-2 align-items-end mb-3">
+    @if (visitorsView)
+    {
+        <input type="hidden" name="view" value="visitors" />
+    }
+    @if (!string.IsNullOrEmpty(filter.Visitor))
+    {
+        <input type="hidden" name="visitor" value="@filter.Visitor" />
+    }
+    <div class="col-6 col-md-2">
+        <label class="form-label small mb-1" for="trafficKind">Classification</label>
+        <select class="form-select form-select-sm" id="trafficKind" name="kind">
+            <option value="">All</option>
+            @foreach (var kind in Enum.GetValues<OnlineVisitorKind>())
+            {
+                <option value="@kind" selected="@(filter.Kind == kind)">@(kind)s</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small mb-1" for="trafficStatus">Status</label>
+        <select class="form-select form-select-sm" id="trafficStatus" name="status">
+            <option value="">All</option>
+            @for (var statusClass = 2; statusClass <= 5; statusClass++)
+            {
+                <option value="@statusClass" selected="@(filter.Status == statusClass)">@(statusClass)xx</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-2">
+        <label class="form-label small mb-1" for="trafficMinutes">Period</label>
+        <select class="form-select form-select-sm" id="trafficMinutes" name="minutes">
+            <option value="">Everything held</option>
+            @if (filter.Minutes is { } chosen && !periods.Any(p => p.Item1 == chosen))
+            {
+                <option value="@chosen" selected>Last @chosen minutes</option>
+            }
+            @foreach (var (minutes, text) in periods)
+            {
+                <option value="@minutes" selected="@(filter.Minutes == minutes)">@text</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label small mb-1" for="trafficSearch">Search</label>
+        <input type="search" class="form-control form-control-sm" id="trafficSearch" name="search" value="@filter.Search"
+               maxlength="200" placeholder="IP address, path, referrer, user agent or name" />
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary flex-grow-1"><i class="bi bi-funnel"></i> Filter</button>
+        @if (filter.IsFiltered)
+        {
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-view="@(visitorsView ? "visitors" : null)">Reset</a>
+        }
+    </div>
+</form>
+
+@if (!string.IsNullOrEmpty(filter.Visitor))
+{
+    <p>
+        <span class="badge bg-light text-dark border">Showing one visitor only</span>
+        <a class="small ms-1" asp-action="Index" asp-all-route-data='filter.RouteValues(("visitor", null))'>Show everyone</a>
+    </p>
+}
+
+<div class="row row-cols-2 row-cols-lg-4 g-3 mb-3">
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body py-2">
+                <div class="small text-muted">Requests</div>
+                <div class="fs-4">@Model.Requests.ToString("N0")</div>
+                <div class="small">
+                    @for (var statusClass = 2; statusClass <= 5; statusClass++)
+                    {
+                        <a class="me-2 text-nowrap" asp-action="Index" asp-all-route-data='filter.RouteValues(("status", statusClass))'>@(statusClass)xx: @Model.StatusClasses[statusClass].ToString("N0")</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body py-2">
+                <div class="small text-muted">Members</div>
+                <div class="fs-4">@Model.Members.ToString("N0")</div>
+                <div class="small">
+                    <a asp-action="Index" asp-all-route-data='filter.RouteValues(("kind", OnlineVisitorKind.Member))'>@Model.MemberRequests.ToString("N0") requests</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body py-2">
+                <div class="small text-muted">Guests</div>
+                <div class="fs-4">@Model.Guests.ToString("N0")</div>
+                <div class="small">
+                    <a asp-action="Index" asp-all-route-data='filter.RouteValues(("kind", OnlineVisitorKind.Guest))'>@Model.GuestRequests.ToString("N0") requests</a>
+                    @if (Model.SingleRequestGuests > 0)
+                    {
+                        <div class="text-muted" title="Many guests making a single request each is often a script posing as a browser.">
+                            @Model.SingleRequestGuests.ToString("N0") made only one
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body py-2">
+                <div class="small text-muted">Bots</div>
+                <div class="fs-4">@Model.Bots.ToString("N0")</div>
+                <div class="small">
+                    <a asp-action="Index" asp-all-route-data='filter.RouteValues(("kind", OnlineVisitorKind.Bot))'>@Model.BotRequests.ToString("N0") requests</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Requests > 0)
+{
+    <details class="mb-3">
+        <summary>Busiest paths, IP addresses and user agents</summary>
+        <div class="row g-3 mt-0">
+            @foreach (var (heading, counts, searchable) in new[]
+                      {
+                          ("Paths", Model.TopPaths, true),
+                          ("IP addresses", Model.TopIpAddresses, true),
+                          ("User agents", Model.TopUserAgents, true)
+                      })
+            {
+                <div class="col-12 col-xl-4">
+                    <div class="card h-100">
+                        <div class="card-header">@heading</div>
+                        <ul class="list-group list-group-flush small">
+                            @foreach (var count in counts)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                                    @if (searchable && count.Value.Length > 0 && count.Value.Length <= 200)
+                                    {
+                                        <a class="text-break" asp-action="Index" asp-all-route-data='filter.RouteValues(("search", count.Value))'>@count.Value</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-break">@(count.Value.Length > 0 ? count.Value : "(none)")</span>
+                                    }
+                                    <span class="badge bg-secondary">@count.Requests.ToString("N0")</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+        </div>
+    </details>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <ul class="nav nav-pills">
+        <li class="nav-item">
+            <a class="nav-link py-1 @(visitorsView ? "" : "active")" aria-current="@(visitorsView ? null : "page")"
+               asp-action="Index" asp-all-route-data='filter.RouteValues(("view", null), ("sort", null))'>Requests</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link py-1 @(visitorsView ? "active" : "")" aria-current="@(visitorsView ? "page" : null)"
+               asp-action="Index" asp-all-route-data='filter.RouteValues(("view", "visitors"))'>Visitors</a>
+        </li>
+    </ul>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-all-route-data="filter.RouteValues()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </a>
+        <form method="post" asp-action="Clear" onsubmit="return confirm('Clear the whole traffic log?');">
+            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Clear log</button>
+        </form>
+    </div>
+</div>
+
+@if (Model.Requests == 0)
+{
+    <p class="text-muted">@(Model.HeldRequests == 0 ? "No requests logged yet." : "No requests match.")</p>
+}
+else if (visitorsView)
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-top small">
+            <thead>
+                <tr>
+                    <th scope="col">Visitor</th>
+                    <th scope="col" class="text-nowrap">IP address</th>
+                    <th scope="col" class="text-end">
+                        <a asp-action="Index" asp-all-route-data='filter.RouteValues(("sort", "requests"))' title="Busiest first">Requests</a>
+                    </th>
+                    <th scope="col" class="text-end">Errors</th>
+                    <th scope="col">First seen</th>
+                    <th scope="col">
+                        <a asp-action="Index" asp-all-route-data='filter.RouteValues(("sort", null))' title="Most recent first">Last seen</a>
+                    </th>
+                    <th scope="col" style="min-width: 14rem;">Last request</th>
+                    <th scope="col">User agent</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var visitor in Model.PageVisitors)
+                {
+                    var latest = visitor.Latest;
+                    <tr>
+                        <td class="text-nowrap">
+                            <span class="badge @KindClass(latest.Kind)">@latest.Kind</span>
+                            @if (latest.Kind == OnlineVisitorKind.Member && int.TryParse(latest.UserId, out var userId))
+                            {
+                                <a asp-controller="Account" asp-action="ManageUser" asp-route-id="@userId">@(latest.Name ?? $"user #{userId}")</a>
+                            }
+                            else
+                            {
+                                @latest.Name
+                            }
+                            @if (visitor.Online)
+                            {
+                                <span class="badge bg-success" title="Counted on the Who's online card now">Online</span>
+                            }
+                        </td>
+                        <td class="text-nowrap">
+                            @latest.IpAddress
+                            @if (visitor.IpAddresses > 1)
+                            {
+                                <span class="text-muted text-nowrap">+@(visitor.IpAddresses - 1) more</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Index" asp-all-route-data='filter.RouteValues(("visitor", latest.VisitorKey), ("view", null), ("sort", null))'
+                               title="Show these requests">@visitor.Requests.ToString("N0")</a>
+                        </td>
+                        <td class="text-end">@visitor.Errors.ToString("N0")</td>
+                        <td class="text-nowrap">@times[visitor.FirstSeenUtc]</td>
+                        <td class="text-nowrap">@times[visitor.LastSeenUtc]</td>
+                        <td class="text-break">
+                            @latest.Method @latest.Path
+                            <span class="badge @StatusClass(latest.StatusCode)">@latest.StatusCode</span>
+                        </td>
+                        <td class="text-break text-muted">@(latest.UserAgent.Length > 0 ? latest.UserAgent : "(none)")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-top small">
+            <thead>
+                <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Visitor</th>
+                    <th scope="col" class="text-nowrap">IP address</th>
+                    <th scope="col" style="min-width: 14rem;">Request</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">ms</th>
+                    <th scope="col">Referrer and user agent</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in Model.PageRequests)
+                {
+                    <tr>
+                        <td class="text-nowrap">@times[entry.TimeUtc]</td>
+                        <td class="text-nowrap">
+                            <a class="badge text-decoration-none @KindClass(entry.Kind)" title="Show only this visitor"
+                               asp-action="Index" asp-all-route-data='filter.RouteValues(("visitor", entry.VisitorKey))'>@entry.Kind</a>
+                            @if (entry.Kind == OnlineVisitorKind.Member && int.TryParse(entry.UserId, out var userId))
+                            {
+                                <a asp-controller="Account" asp-action="ManageUser" asp-route-id="@userId">@(entry.Name ?? $"user #{userId}")</a>
+                            }
+                            else
+                            {
+                                @entry.Name
+                            }
+                        </td>
+                        <td class="text-nowrap">
+                            @if (entry.IpAddress.Length > 0)
+                            {
+                                <a asp-action="Index" asp-all-route-data='filter.RouteValues(("search", entry.IpAddress))'
+                                   title="Search for this address">@entry.IpAddress</a>
+                            }
+                        </td>
+                        <td class="text-break">
+                            <strong>@entry.Method</strong> @entry.Path<span class="text-muted">@entry.Query</span>
+                            @if (!entry.CountedAsOnline)
+                            {
+                                <span class="badge bg-light text-muted border" title="Didn't count towards Who's online">not counted</span>
+                            }
+                        </td>
+                        <td><span class="badge @StatusClass(entry.StatusCode)">@entry.StatusCode</span></td>
+                        <td class="text-end">@entry.DurationMs.ToString("N0")</td>
+                        <td class="text-break text-muted">
+                            @if (entry.Referrer.Length > 0)
+                            {
+                                <div>From: @entry.Referrer</div>
+                            }
+                            <div>@(entry.UserAgent.Length > 0 ? entry.UserAgent : "(no user agent)")</div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Traffic pages" class="d-flex flex-wrap align-items-center gap-3">
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-all-route-data='filter.RouteValues()'>First</a>
+            </li>
+            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-all-route-data='filter.RouteValues(("page", Math.Max(1, Model.Page - 1)))'>Previous</a>
+            </li>
+            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-all-route-data='filter.RouteValues(("page", Math.Min(Model.TotalPages, Model.Page + 1)))'>Next</a>
+            </li>
+        </ul>
+        <span class="small text-muted">Page @Model.Page of @Model.TotalPages</span>
+    </nav>
+}
