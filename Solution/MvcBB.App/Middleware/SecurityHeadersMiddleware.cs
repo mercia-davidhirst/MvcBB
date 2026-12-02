@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Options;
+using MvcBB.App.Services;
+
 namespace MvcBB.App.Middleware;
 
 /// <summary>
@@ -24,10 +27,12 @@ public class SecurityHeadersMiddleware
 
     private readonly RequestDelegate _next;
     private readonly string _contentSecurityPolicy;
+    private readonly IReadOnlyList<string> _noIndexPaths;
 
-    public SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment environment)
+    public SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment environment, IOptions<SeoOptions> seoOptions)
     {
         _next = next;
+        _noIndexPaths = SeoPaths.All(seoOptions.Value);
 
         // Visual Studio's browser refresh talks to the dev server over a
         // websocket; only allow that while developing.
@@ -51,6 +56,10 @@ public class SecurityHeadersMiddleware
 
     public Task InvokeAsync(HttpContext context)
     {
+        // Areas behind sign-in must stay out of search results even for a
+        // crawler that ignores robots.txt, which is only a request.
+        var noIndex = SeoPaths.IsPrivate(context.Request.Path, _noIndexPaths);
+
         context.Response.OnStarting(() =>
         {
             var headers = context.Response.Headers;
@@ -59,6 +68,10 @@ public class SecurityHeadersMiddleware
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
             headers["Content-Security-Policy"] = _contentSecurityPolicy;
+            if (noIndex)
+            {
+                headers["X-Robots-Tag"] = "noindex, nofollow";
+            }
             return Task.CompletedTask;
         });
 

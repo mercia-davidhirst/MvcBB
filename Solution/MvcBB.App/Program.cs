@@ -149,6 +149,10 @@ builder.Services.AddSingleton<OnlineVisitorTracker>();
 // Recent requests for the admin Traffic page - see TrafficLogMiddleware.
 builder.Services.Configure<TrafficLogOptions>(builder.Configuration.GetSection(TrafficLogOptions.SectionName));
 builder.Services.AddSingleton<TrafficLog>();
+// robots.txt and the sitemaps - see SeoMiddleware.
+builder.Services.Configure<SeoOptions>(builder.Configuration.GetSection(SeoOptions.SectionName));
+builder.Services.AddSingleton<ISitemapSource, ApiSitemapSource>();
+builder.Services.AddSingleton<SitemapService>();
 
 // Add authentication - the App authenticates browser sessions with a cookie;
 // the JWTs issued by MvcBB.API are only ever used for the App's own outbound
@@ -233,6 +237,9 @@ else
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
 app.UseHttpsRedirection();
+// Ahead of the static files, so a robots.txt or sitemap.xml left in wwwroot
+// can never shadow the generated ones.
+app.UseMiddleware<SeoMiddleware>();
 app.UseStaticFiles();
 // Static files a mod embeds in its own DLL, at /_mods/{modId}/... - see
 // Extensions/ModStaticFilesExtensions.cs. Placed with the other static
