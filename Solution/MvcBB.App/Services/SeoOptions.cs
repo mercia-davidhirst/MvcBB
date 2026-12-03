@@ -59,6 +59,7 @@ namespace MvcBB.App.Services
             "/Moderation",
             "/Reports",
             "/Traffic",
+            "/Redirects",
             "/Mods",
             "/Search",
             "/api/",

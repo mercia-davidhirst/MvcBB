@@ -1,5 +1,6 @@
 using Dapper;
 using MvcBB.Shared.Interfaces;
+using MvcBB.Shared.Models.Search;
 using MvcBB.Shared.Models.ForumThread;
 
 namespace MvcBB.API.PostgreSql
@@ -16,10 +17,12 @@ namespace MvcBB.API.PostgreSql
     public class PostgreSqlForumThreadRepository : IForumThreadRepository
     {
         private readonly IPostgreSqlConnectionFactory _connectionFactory;
+        private readonly int _searchTimeoutSeconds;
 
-        public PostgreSqlForumThreadRepository(IPostgreSqlConnectionFactory connectionFactory)
+        public PostgreSqlForumThreadRepository(IPostgreSqlConnectionFactory connectionFactory, SearchLimits? searchLimits = null)
         {
             _connectionFactory = connectionFactory;
+            _searchTimeoutSeconds = (searchLimits ?? SearchLimits.Default).TimeoutSeconds;
         }
 
         public IReadOnlyList<ForumThread> GetAll()
@@ -135,14 +138,17 @@ namespace MvcBB.API.PostgreSql
 
         public (IReadOnlyList<ForumThread> Items, int TotalCount) Search(string query, int? boardId, bool includePrivateBoards, int skip, int take)
         {
-            using var connection = _connectionFactory.CreateConnection();
-            var totalCount = connection.ExecuteScalar<long>(
-                "SELECT public.fn_search_threads_count(@Query, @BoardId, @IncludePrivateBoards)",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards });
-            var rows = connection.Query<ThreadRow>(
-                "SELECT * FROM public.fn_search_threads(@Query, @BoardId, @IncludePrivateBoards, @Skip, @Take)",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take });
-            return (rows.Select(MapToThread).ToList(), (int)totalCount);
+            return PostgreSqlSearchGuard.Run(() =>
+            {
+                using var connection = _connectionFactory.CreateConnection();
+                var totalCount = connection.ExecuteScalar<long>(
+                    "SELECT public.fn_search_threads_count(@Query, @BoardId, @IncludePrivateBoards)",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards }, commandTimeout: _searchTimeoutSeconds);
+                var rows = connection.Query<ThreadRow>(
+                    "SELECT * FROM public.fn_search_threads(@Query, @BoardId, @IncludePrivateBoards, @Skip, @Take)",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take }, commandTimeout: _searchTimeoutSeconds);
+                return (rows.Select(MapToThread).ToList(), (int)totalCount);
+            });
         }
 
         private static int? ParseUserId(string? userId) => int.TryParse(userId, out var id) ? id : null;

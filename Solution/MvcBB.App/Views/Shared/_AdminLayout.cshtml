@@ -78,6 +78,13 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link @(currentController == "Redirects" ? "active" : "")"
+                           asp-controller="Redirects" asp-action="Index">
+                            <i class="bi bi-signpost-split me-2"></i>
+                            Redirects
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link @(ViewContext.RouteData.Values["Controller"]?.ToString() == "Reports" ? "active" : "")"
                            asp-controller="Reports" asp-action="Index">
                             <i class="bi bi-flag me-2"></i>

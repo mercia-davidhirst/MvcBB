@@ -32,6 +32,7 @@ namespace MvcBB.API.InMemory
             services.AddSingleton<IPasswordResetTokenRepository, InMemoryPasswordResetTokenRepository>();
             services.AddSingleton<IRefreshTokenRepository, InMemoryRefreshTokenRepository>();
             services.AddSingleton<IAnnouncementRepository, InMemoryAnnouncementRepository>();
+            services.AddSingleton<IRedirectRuleRepository, InMemoryRedirectRuleRepository>();
             services.AddSingleton<IDisplaySettingsRepository, InMemoryDisplaySettingsRepository>();
             services.AddSingleton<IPasswordPolicyRepository, InMemoryPasswordPolicyRepository>();
             services.AddSingleton<IModRepository, InMemoryModRepository>();

@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using MvcBB.Shared.Interfaces;
+using MvcBB.Shared.Models.Search;
 using MvcBB.Shared.Models.User;
 
 namespace MvcBB.API.SQL
@@ -13,10 +14,12 @@ namespace MvcBB.API.SQL
     public class SqlUserRepository : IUserRepository
     {
         private readonly ISqlConnectionFactory _connectionFactory;
+        private readonly int _searchTimeoutSeconds;
 
-        public SqlUserRepository(ISqlConnectionFactory connectionFactory)
+        public SqlUserRepository(ISqlConnectionFactory connectionFactory, SearchLimits? searchLimits = null)
         {
             _connectionFactory = connectionFactory;
+            _searchTimeoutSeconds = (searchLimits ?? SearchLimits.Default).TimeoutSeconds;
         }
 
         public IReadOnlyList<User> GetAll()
@@ -226,16 +229,19 @@ namespace MvcBB.API.SQL
 
         public (IReadOnlyList<User> Items, int TotalCount) Search(string query, int skip, int take)
         {
-            using var connection = _connectionFactory.CreateConnection();
-            var totalCount = connection.ExecuteScalar<int>(
-                "dbo.usp_Search_UsersCount",
-                new { Query = query },
-                commandType: CommandType.StoredProcedure);
-            var rows = connection.Query<User>(
-                "dbo.usp_Search_Users",
-                new { Query = query, Skip = skip, Take = take },
-                commandType: CommandType.StoredProcedure);
-            return (rows.ToList(), totalCount);
+            return SqlSearchGuard.Run(() =>
+            {
+                using var connection = _connectionFactory.CreateConnection();
+                var totalCount = connection.ExecuteScalar<int>(
+                    "dbo.usp_Search_UsersCount",
+                    new { Query = query },
+                    commandType: CommandType.StoredProcedure, commandTimeout: _searchTimeoutSeconds);
+                var rows = connection.Query<User>(
+                    "dbo.usp_Search_Users",
+                    new { Query = query, Skip = skip, Take = take },
+                    commandType: CommandType.StoredProcedure, commandTimeout: _searchTimeoutSeconds);
+                return (rows.ToList(), totalCount);
+            });
         }
 
         public (IReadOnlyList<User> Items, int TotalCount) GetMembersPage(UserRole? role, string? search, string? sortBy, bool sortDescending, int skip, int take, bool searchEmail = false)

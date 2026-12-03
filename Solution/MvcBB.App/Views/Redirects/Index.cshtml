@@ -1,0 +1,87 @@
+@using MvcBB.Shared.Models.Redirect
+@model IReadOnlyList<RedirectRuleModel>
+@{
+    ViewData["Title"] = "Redirects";
+    Layout = "_AdminLayout";
+}
+
+<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Add Redirect
+    </a>
+    <span class="text-muted small">@Model.Count redirect@(Model.Count == 1 ? "" : "s"), @Model.Count(r => r.IsEnabled) enabled</span>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <p class="text-muted small">
+            A visitor who asks for a <strong>source</strong> address is sent to its <strong>target</strong>
+            on this site. Write <code>{name}</code> in the source to capture part of the address (or
+            <code>{name:int}</code> for digits only) and use it again in the target, for example
+            <code>/old/topic.php?id={id:int}</code> to <code>/Threads/Details/{id}</code>. Matching ignores upper and
+            lower case, and the old address may carry extra query values. The most specific rule wins. Redirects
+            never apply to the admin pages or the sign-in page.
+        </p>
+
+        @if (!Model.Any())
+        {
+            <p class="mb-0">There are no redirects yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Target</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th class="text-end">Hits</th>
+                            <th>Last hit</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rule in Model)
+                        {
+                            <tr>
+                                <td><code class="text-break">@rule.Source</code></td>
+                                <td><code class="text-break">@rule.Target</code></td>
+                                <td>@(rule.IsPermanent ? "301" : "302")</td>
+                                <td>
+                                    <span class="badge bg-@(rule.IsEnabled ? "success" : "secondary")">
+                                        @(rule.IsEnabled ? "Enabled" : "Disabled")
+                                    </span>
+                                </td>
+                                <td class="text-end">@rule.HitCount.ToString("N0")</td>
+                                <td>@(rule.LastHitAt.HasValue ? await Html.FormatDateTimeAsync(rule.LastHitAt.Value) : "-")</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a asp-action="Edit" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-primary" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <form asp-action="SetEnabled" asp-route-id="@rule.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="isEnabled" value="@((!rule.IsEnabled).ToString().ToLowerInvariant())" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="@(rule.IsEnabled ? "Disable" : "Enable")">
+                                                <i class="bi bi-@(rule.IsEnabled ? "toggle-on" : "toggle-off")"></i>
+                                            </button>
+                                        </form>
+                                        <form asp-action="Delete" asp-route-id="@rule.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Are you sure you want to delete this redirect?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

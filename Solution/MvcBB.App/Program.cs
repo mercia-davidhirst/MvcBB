@@ -153,6 +153,16 @@ builder.Services.AddSingleton<TrafficLog>();
 builder.Services.Configure<SeoOptions>(builder.Configuration.GetSection(SeoOptions.SectionName));
 builder.Services.AddSingleton<ISitemapSource, ApiSitemapSource>();
 builder.Services.AddSingleton<SitemapService>();
+// Admin-managed URL redirects - see RedirectMiddleware. The rules are cached in
+// memory (refreshed on every change made in this App); hits are counted in
+// memory and reported to the API in batches by RedirectHitFlusher.
+builder.Services.Configure<RedirectOptions>(builder.Configuration.GetSection(RedirectOptions.SectionName));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IRedirectRuleSource, ApiRedirectRuleSource>();
+builder.Services.AddSingleton<RedirectRuleCache>();
+builder.Services.AddSingleton<RedirectHitCounter>();
+builder.Services.AddHostedService<RedirectHitFlusher>();
+builder.Services.AddScoped<IRedirectRuleService, RedirectRuleService>();
 
 // Add authentication - the App authenticates browser sessions with a cookie;
 // the JWTs issued by MvcBB.API are only ever used for the App's own outbound
@@ -253,6 +263,10 @@ app.UseRouting();
 app.UseAuthentication();
 // Ahead of authorization, so requests it turns away are logged too.
 app.UseMiddleware<TrafficLogMiddleware>();
+// Old addresses are answered here, before routing can turn them into a 404.
+// After the static files (a real file is never redirected) and the Traffic
+// log (so redirected requests are listed too).
+app.UseMiddleware<RedirectMiddleware>();
 app.UseAuthorization();
 
 // Add custom middleware

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MvcBB.Shared.Models.ForumThread;
 using MvcBB.Shared.Models.Post;
@@ -24,17 +24,20 @@ namespace MvcBB.API.Controllers
         private readonly IPostRepository _postRepository;
         private readonly IUserRepository _userRepository;
         private readonly MvcBB.API.Services.IContentVisibilityService _visibility;
+        private readonly SearchLimits _limits;
 
         public SearchController(
             IForumThreadRepository threadRepository,
             IPostRepository postRepository,
             IUserRepository userRepository,
-            MvcBB.API.Services.IContentVisibilityService visibility)
+            MvcBB.API.Services.IContentVisibilityService visibility,
+            SearchLimits limits)
         {
             _threadRepository = threadRepository;
             _postRepository = postRepository;
             _userRepository = userRepository;
             _visibility = visibility;
+            _limits = limits;
         }
 
         [AllowAnonymous]
@@ -52,30 +55,44 @@ namespace MvcBB.API.Controllers
             var pageSize = Math.Max(1, request.PageSize);
             var skip = (page - 1) * pageSize;
 
-            SearchResponse response;
-            switch (request.Type?.ToLower())
+            // A crawler walking page after page of a slow search can stall the whole
+            // site, so past the configured depth nothing is searched at all.
+            if (page > _limits.MaxPage)
             {
-                case "threads":
+                return Ok(new SearchResponse { Page = page, PageSize = pageSize, PageLimited = true, MaxPage = _limits.MaxPage });
+            }
+
+            SearchResponse response;
+            try
+            {
+                switch (request.Type?.ToLower())
                 {
-                    var (items, total) = _threadRepository.Search(query, request.BoardId, isAuthenticated, skip, pageSize);
-                    response = BuildResponse(MapThreads(items).ToList(), total, page, pageSize);
-                    break;
+                    case "threads":
+                    {
+                        var (items, total) = _threadRepository.Search(query, request.BoardId, isAuthenticated, skip, pageSize);
+                        response = BuildResponse(MapThreads(items).ToList(), total, page, pageSize);
+                        break;
+                    }
+                    case "posts":
+                    {
+                        var (items, total) = _postRepository.Search(query, request.BoardId, isAuthenticated, skip, pageSize);
+                        response = BuildResponse(MapPosts(items), total, page, pageSize);
+                        break;
+                    }
+                    case "users":
+                    {
+                        var (items, total) = _userRepository.Search(query, skip, pageSize);
+                        response = BuildResponse(MapUsers(items).ToList(), total, page, pageSize);
+                        break;
+                    }
+                    default:
+                        response = SearchAll(query, request.BoardId, isAuthenticated, page, pageSize);
+                        break;
                 }
-                case "posts":
-                {
-                    var (items, total) = _postRepository.Search(query, request.BoardId, isAuthenticated, skip, pageSize);
-                    response = BuildResponse(MapPosts(items), total, page, pageSize);
-                    break;
-                }
-                case "users":
-                {
-                    var (items, total) = _userRepository.Search(query, skip, pageSize);
-                    response = BuildResponse(MapUsers(items).ToList(), total, page, pageSize);
-                    break;
-                }
-                default:
-                    response = SearchAll(query, request.BoardId, isAuthenticated, page, pageSize);
-                    break;
+            }
+            catch (SearchTimeoutException)
+            {
+                return Ok(new SearchResponse { Page = page, PageSize = pageSize, TimedOut = true, MaxPage = _limits.MaxPage });
             }
 
             return Ok(response);
@@ -107,13 +124,15 @@ namespace MvcBB.API.Controllers
             return BuildResponse(merged.Skip(skip).Take(pageSize).ToList(), totalResults, page, pageSize);
         }
 
-        private static SearchResponse BuildResponse(List<SearchResult> results, int totalResults, int page, int pageSize) => new()
+        // TotalPages stops at the maximum search depth, so the pager never offers a page that can't be opened.
+        private SearchResponse BuildResponse(List<SearchResult> results, int totalResults, int page, int pageSize) => new()
         {
             Results = results,
             TotalResults = totalResults,
             Page = page,
             PageSize = pageSize,
-            TotalPages = (int)Math.Ceiling(totalResults / (double)pageSize)
+            TotalPages = Math.Min((int)Math.Ceiling(totalResults / (double)pageSize), _limits.MaxPage),
+            MaxPage = _limits.MaxPage
         };
 
         // The data layer already leaves out private boards for guests; this

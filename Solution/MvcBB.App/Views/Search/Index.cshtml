@@ -1,4 +1,4 @@
-@model MvcBB.App.Models.SearchViewModel
+﻿@model MvcBB.App.Models.SearchViewModel
 @{
     ViewData["Title"] = "Search";
 }
@@ -58,7 +58,19 @@
             </p>
         </div>
 
-        @if (Model.Results.Any())
+        @if (Model.TimedOut)
+        {
+            <div class="alert alert-warning">
+                That search took too long. Try narrowing your search with more specific words, a particular board or a single content type.
+            </div>
+        }
+        else if (Model.PageLimited)
+        {
+            <div class="alert alert-info">
+                Search results stop at page @Model.MaxPage. Try narrowing your search with more specific words, a particular board or a single content type.
+            </div>
+        }
+        else if (Model.Results.Any())
         {
             <div class="list-group mb-4">
                 @foreach (var result in Model.Results)
@@ -120,7 +132,7 @@
                         @for (var i = 1; i <= Model.TotalPages; i++)
                         {
                             <li class="page-item @(i == Model.Page ? "active" : "")">
-                                <a class="page-link" href="@Url.Action("Index", new { q = Model.Query, type = Model.Type, boardId = Model.BoardId, page = i })">
+                                <a class="page-link" rel="nofollow" href="@Url.Action("Index", new { q = Model.Query, type = Model.Type, boardId = Model.BoardId, page = i })">
                                     @i
                                 </a>
                             </li>

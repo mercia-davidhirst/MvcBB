@@ -156,7 +156,11 @@ can run any community.
   locking, pinning, renaming and deleting threads, locking members, changing
   roles and custom titles, anonymizing, updating reports, changing
   moderation settings) is recorded with who, when, what and any reason.
-- Site-wide search across threads, posts and members.
+- Site-wide search across threads, posts and members. Results stop at a
+  maximum page depth (default 50) and each query has a time limit (default 10
+  seconds); beyond either, the search page asks the visitor to narrow their
+  search rather than loading slowly or failing (see `Search` under
+  Configuration).
 - Admin-managed **word filter**: a censor list applied to post content and
   thread titles at write time (so stored data is already clean, not filtered
   only at render time).
@@ -164,8 +168,24 @@ can run any community.
 
 ### Site administration
 - Admin dashboard linking every management area: Announcements, BBCode,
-  Boards, Email Users, Moderation, Ranks, Reports, Settings, Smilies, Traffic,
-  Users, Word Filter, plus Mods.
+  Boards, Email Users, Moderation, Ranks, Redirects, Reports, Settings,
+  Smilies, Traffic, Users, Word Filter, plus Mods.
+- **Redirects**: send old addresses to their new pages, for links that
+  outlive a move to MvcBB. Each rule maps a source (a path, with an optional
+  query string) to a target on this site, answered with a 301 (the default)
+  or a 302. `{name}` in the source captures part of the address and
+  `{name:int}` only digits; either is filled into the target, so
+  `/thread.php?threadid={threadId}` can send to `Threads/Details/{threadId}`.
+  Matching ignores case and a trailing slash, and extra query values in the
+  request are allowed; the most specific rule wins, and rules can be switched
+  off without deleting them. Targets must be paths on the site (no web
+  addresses, `//` or backslashes), and a rule that would loop back to its own
+  source, directly or through other rules, is refused. Each rule shows how
+  often it has been used and when last. Redirects never apply to the admin
+  pages or the sign-in page, so a mistaken rule can't lock you out. Rules are
+  kept in the database, held in the App's memory, and refreshed straight
+  away when changed in Admin > Redirects (see `Redirects` under
+  Configuration).
 - **Traffic**: the recent page requests, each with its time, member, guest or
   bot classification (bots are recognised by their user agent), IP address,
   user agent, method and path, referrer, response status and time taken. A
@@ -363,6 +383,16 @@ direct database access and calls the API over HTTP. With the default
 - `AdminEmail:SendLogRetentionDays` (API, default 30): how many days of the
   email send log (times and kinds of email only, no addresses or subjects)
   are kept for Sending activity. Older rows are deleted daily.
+- `Search` (API): `MaxPage` (default 50, 1 to 10000; the last page of
+  results that can be opened. A request beyond it isn't searched at all and
+  gets a "narrow your search" message, so a crawler paging deep into a slow
+  search can't tie the server up) and `TimeoutSeconds` (default 10, 1 to 600;
+  how long the SQL Server or PostgreSQL database may spend on one search
+  query. When it's exceeded the visitor sees a "search took too long, try
+  narrowing your search" message instead of an error. The InMemory provider
+  can't time out, but applies the page limit). The pager never offers more
+  pages than `MaxPage`, and search results are always marked noindex and
+  disallowed in robots.txt (see Search engines).
 - `Notifications:RetentionDays` (API, default 90, at least 7): read
   notifications older than this are deleted daily. Unread ones are kept.
 - `Jwt:TokenExpirationHours` (API, default 1) is how long a sign-in lasts
@@ -389,6 +419,16 @@ direct database access and calls the API over HTTP. With the default
   50000), `SitemapCacheMinutes` (default 60), `AllowedBots` (the crawlers
   robots.txt lets in; every other one is disallowed) and `ExtraDisallowPaths`
   (more paths to disallow and mark noindex, such as a mod's pages).
+- `Redirects` (App) controls the admin-managed redirects: `Enabled` (default
+  `true`; off applies none, though the rules can still be edited),
+  `CacheMinutes` (default 5, 1 to 1440; how long the rules are reused before
+  being fetched from the API again. A change made in Admin > Redirects takes
+  effect straight away on that App, so this only matters for a second App
+  instance or edits made directly in the database), `RecordHits` (default
+  `true`; counts how often each redirect is used) and `HitReportSeconds`
+  (default 60, 10 to 3600; how often the counts are sent to the API, and
+  again when the App shuts down. They're held in memory until then, so a
+  crash can lose a minute's worth).
 - `DataProtection:KeysPath` (App, default `App_Data/DataProtection-Keys`):
   the folder for the keys that encrypt sign-in cookies, relative to the App's
   folder or absolute. It must be writable by the App, kept across deployments
@@ -405,6 +445,62 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.5.0
+
+New features:
+
+- **Admin > Redirects** manages URL redirects: a source address (optionally
+  with a query string) sent to a target page on the site with a 301 or 302,
+  with `{name}` placeholders carried from source to target, for example
+  `/thread.php?threadid={threadId}` to `Threads/Details/{threadId}`. Rules can
+  be switched off, show how often they're used, and are refused when the
+  target isn't a path on the site (no open redirects) or would loop. It's
+  linked from the Admin Dashboard, the navbar's Admin menu and the admin
+  sidebar. The App applies the rules before routing, so an old address never
+  reaches a 404 page, except under /Admin, /Redirects and /Account/Login.
+  Loops are found by following each rule from its own source with every
+  placeholder set to 1, so one that only certain values cause isn't caught. To redirect an old link that only knows a post, use the existing
+  `Threads/GoToPost` action, which opens the right page of the discussion
+  scrolled to that post (and shows a message if the post is gone): source
+  `/thread.php?postid={postId:int}`, target `Threads/GoToPost?postId={postId}`.
+- **Search is limited so it can't stall the site.** Results stop at page 50
+  (`Search:MaxPage`) and a single search query is abandoned after 10 seconds
+  (`Search:TimeoutSeconds`), on both SQL Server and PostgreSQL. A visitor who
+  goes past the limit or hits the timeout gets a friendly "narrow your
+  search" message rather than a slow page or an error; a request beyond the
+  last page doesn't touch the database. Crawlers were found paging hundreds of
+  pages deep into slow searches. Search pages were already noindex (the
+  `X-Robots-Tag` header) and disallowed in robots.txt; their page links are
+  now also `rel="nofollow"`.
+- **Post search is faster on SQL Server.** The post search procedures
+  (`usp_Search_Posts`, `usp_Search_PostsCount`) and PostgreSQL functions
+  (`fn_search_posts`, `fn_search_posts_count`) were rewritten to filter and
+  page against the base tables and only then join the post details for the
+  rows shown. On a copy of a forum with 231,800 posts, SQL Server post search
+  was about 3x faster for counts and deep pages, with identical results apart
+  from an Id tiebreaker that orders posts with equal timestamps consistently;
+  PostgreSQL barely changes.
+
+Upgrading from v1.4.5: the database needs one new table and the search
+procedures and functions were rewritten, so run `install.ps1` again first (it
+adds only what is missing, drops and recreates the procedures, functions and
+views, and doesn't touch existing data):
+`Database/SQL/install.ps1` for SQL Server (it creates `dbo.Redirects` and the
+`usp_Redirect_*` procedures, via `Tables/31_Redirects.sql` and
+`Upgrades/v1.5.0.sql`) or `Database/PostGresSql/install.ps1` for PostgreSQL
+(`public.redirects` and the `fn_redirect_*` and `sp_redirect_*` functions and
+procedures, via `Tables/31_redirects.sql` and `Upgrades/v1.5.0.sql`). The same
+run applies the rewritten search procedures and functions; there are no other
+schema changes. The InMemory provider needs nothing. Then deploy the new build of the API and the
+App, copying the whole publish output (the `.gz` and `.br` copies of the
+static files included); deploy the API first, as the App asks it for the
+rules. No configuration changes are required: without a `Redirects` section
+in the App's appsettings.json the defaults apply, and a new install starts
+with no redirects. Likewise without a `Search` section in the API's
+appsettings.json the defaults apply (`Search:MaxPage` 50,
+`Search:TimeoutSeconds` 10). Keep `App_Data/DataProtection-Keys` in place. Mods don't
+need rebuilding; ModKit is unchanged at 1.3.0.
 
 ### v1.4.5
 

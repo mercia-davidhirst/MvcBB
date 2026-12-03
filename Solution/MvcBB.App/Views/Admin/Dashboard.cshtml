@@ -83,6 +83,16 @@
     <div class="col">
         <div class="card h-100">
             <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-signpost-split me-2"></i>Redirects</h5>
+                <p class="card-text text-muted">Send old addresses to their new pages, such as links from a previous site, with a 301 or 302 and placeholders like {threadId}.</p>
+                <a asp-controller="Redirects" asp-action="Index" class="btn btn-outline-primary btn-sm">Manage Redirects</a>
+                <a asp-controller="Redirects" asp-action="Create" class="btn btn-outline-secondary btn-sm">Add Redirect</a>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body">
                 <h5 class="card-title"><i class="bi bi-flag me-2"></i>Reports</h5>
                 <p class="card-text text-muted">Review and resolve member-submitted reports.</p>
                 <a asp-controller="Reports" asp-action="Index" class="btn btn-outline-primary btn-sm">View Reports</a>

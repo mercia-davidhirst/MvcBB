@@ -40,6 +40,7 @@ namespace MvcBB.API.InMemory
         public List<ThreadSubscriptionModel> ThreadSubscriptions { get; } = new();
         public List<MvcBB.Shared.Models.ThreadRead.ThreadReadModel> ThreadReads { get; } = new();
         public List<AnnouncementModel> Announcements { get; } = new();
+        public List<MvcBB.Shared.Models.Redirect.RedirectRuleModel> Redirects { get; } = new();
         public DisplaySettings DisplaySettings { get; set; } = new();
         public PasswordPolicy PasswordPolicy { get; set; } = new();
         public List<ModRecord> Mods { get; } = new();

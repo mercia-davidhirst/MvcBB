@@ -1,0 +1,58 @@
+@using MvcBB.Shared.Models.Redirect
+@model RedirectRuleModel
+@{
+    var action = Model.Id == 0 ? "Create" : "Edit";
+}
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="@action" asp-route-id="@(Model.Id == 0 ? null : Model.Id)" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Source" class="form-label"></label>
+                <input asp-for="Source" class="form-control font-monospace" placeholder="/old/topic.php?id={id:int}" maxlength="500" />
+                <span asp-validation-for="Source" class="text-danger"></span>
+                <small class="form-text text-muted">
+                    The address visitors still use: a path on this site, optionally with a query string.
+                    <code>{name}</code> captures part of it, <code>{name:int}</code> only digits.
+                </small>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Target" class="form-label"></label>
+                <input asp-for="Target" class="form-control font-monospace" placeholder="/Threads/Details/{id}" maxlength="500" />
+                <span asp-validation-for="Target" class="text-danger"></span>
+                <small class="form-text text-muted">
+                    Where they are sent: a path on this site (never a full web address), using the same
+                    <code>{name}</code> placeholders.
+                </small>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-check">
+                    <input asp-for="IsPermanent" class="form-check-input" />
+                    <label asp-for="IsPermanent" class="form-check-label"></label>
+                </div>
+                <small class="form-text text-muted">
+                    Permanent (301) tells browsers and search engines the page has moved for good, and browsers remember it.
+                    Untick for a temporary (302) redirect.
+                </small>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-check">
+                    <input asp-for="IsEnabled" class="form-check-input" />
+                    <label asp-for="IsEnabled" class="form-check-label"></label>
+                </div>
+                <small class="form-text text-muted">A disabled redirect is kept but not applied.</small>
+            </div>
+
+            <div class="mb-3">
+                <button type="submit" class="btn btn-primary">@(Model.Id == 0 ? "Add Redirect" : "Save Changes")</button>
+                <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>

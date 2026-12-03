@@ -40,6 +40,12 @@ namespace MvcBB.API.Filters
                 return;
             }
 
+            // Housekeeping endpoints with no user behind them, which only the service role may call.
+            if (context.ActionDescriptor.EndpointMetadata.OfType<AllowServiceTokenWriteAttribute>().Any())
+            {
+                return;
+            }
+
             context.Result = new ObjectResult(new { message = "The service token is read-only. Sign in to make changes." })
             {
                 StatusCode = StatusCodes.Status403Forbidden

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.IdentityModel.Tokens;
@@ -73,6 +73,9 @@ foreach (var modAssembly in modAssemblies)
 builder.Services.AddSingleton<ICoreBBCodeService, CoreBBCodeService>();
 builder.Services.AddScoped<IBBCodeManagementService, MvcBB.API.Services.BBCodeManagementService>();
 builder.Services.AddScoped<IAnnouncementManagementService, MvcBB.API.Services.AnnouncementManagementService>();
+builder.Services.AddSingleton(MvcBB.Shared.Models.Search.SearchLimits.From(
+    builder.Configuration["Search:MaxPage"], builder.Configuration["Search:TimeoutSeconds"]));
+builder.Services.AddScoped<IRedirectManagementService, MvcBB.API.Services.RedirectManagementService>();
 // Real SMTP delivery kicks in only once Smtp:Host is actually set - a fresh
 // install with nothing configured keeps logging the email instead (see
 // LoggingEmailSender) rather than failing outright.

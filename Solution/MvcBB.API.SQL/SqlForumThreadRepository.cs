@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using MvcBB.Shared.Interfaces;
+using MvcBB.Shared.Models.Search;
 using MvcBB.Shared.Models.ForumThread;
 
 namespace MvcBB.API.SQL
@@ -16,10 +17,12 @@ namespace MvcBB.API.SQL
     public class SqlForumThreadRepository : IForumThreadRepository
     {
         private readonly ISqlConnectionFactory _connectionFactory;
+        private readonly int _searchTimeoutSeconds;
 
-        public SqlForumThreadRepository(ISqlConnectionFactory connectionFactory)
+        public SqlForumThreadRepository(ISqlConnectionFactory connectionFactory, SearchLimits? searchLimits = null)
         {
             _connectionFactory = connectionFactory;
+            _searchTimeoutSeconds = (searchLimits ?? SearchLimits.Default).TimeoutSeconds;
         }
 
         public IReadOnlyList<ForumThread> GetAll()
@@ -145,16 +148,19 @@ namespace MvcBB.API.SQL
 
         public (IReadOnlyList<ForumThread> Items, int TotalCount) Search(string query, int? boardId, bool includePrivateBoards, int skip, int take)
         {
-            using var connection = _connectionFactory.CreateConnection();
-            var totalCount = connection.ExecuteScalar<int>(
-                "dbo.usp_Search_ThreadsCount",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards },
-                commandType: CommandType.StoredProcedure);
-            var rows = connection.Query<ThreadRow>(
-                "dbo.usp_Search_Threads",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take },
-                commandType: CommandType.StoredProcedure);
-            return (rows.Select(MapToThread).ToList(), totalCount);
+            return SqlSearchGuard.Run(() =>
+            {
+                using var connection = _connectionFactory.CreateConnection();
+                var totalCount = connection.ExecuteScalar<int>(
+                    "dbo.usp_Search_ThreadsCount",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards },
+                    commandType: CommandType.StoredProcedure, commandTimeout: _searchTimeoutSeconds);
+                var rows = connection.Query<ThreadRow>(
+                    "dbo.usp_Search_Threads",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take },
+                    commandType: CommandType.StoredProcedure, commandTimeout: _searchTimeoutSeconds);
+                return (rows.Select(MapToThread).ToList(), totalCount);
+            });
         }
 
         private static int? ParseUserId(string? userId) => int.TryParse(userId, out var id) ? id : null;

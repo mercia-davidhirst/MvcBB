@@ -1,5 +1,6 @@
 using Dapper;
 using MvcBB.Shared.Interfaces;
+using MvcBB.Shared.Models.Search;
 using MvcBB.Shared.Models.Post;
 
 namespace MvcBB.API.PostgreSql
@@ -25,10 +26,12 @@ namespace MvcBB.API.PostgreSql
             user_avatar, user_signature, user_post_count, user_joined_at, user_role";
 
         private readonly IPostgreSqlConnectionFactory _connectionFactory;
+        private readonly int _searchTimeoutSeconds;
 
-        public PostgreSqlPostRepository(IPostgreSqlConnectionFactory connectionFactory)
+        public PostgreSqlPostRepository(IPostgreSqlConnectionFactory connectionFactory, SearchLimits? searchLimits = null)
         {
             _connectionFactory = connectionFactory;
+            _searchTimeoutSeconds = (searchLimits ?? SearchLimits.Default).TimeoutSeconds;
         }
 
         public IReadOnlyList<Post> GetAll()
@@ -139,14 +142,17 @@ namespace MvcBB.API.PostgreSql
 
         public (IReadOnlyList<Post> Items, int TotalCount) Search(string query, int? boardId, bool includePrivateBoards, int skip, int take)
         {
-            using var connection = _connectionFactory.CreateConnection();
-            var totalCount = connection.ExecuteScalar<long>(
-                "SELECT public.fn_search_posts_count(@Query, @BoardId, @IncludePrivateBoards)",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards });
-            var rows = connection.Query<PostRow>(
-                $"SELECT {SelectColumns} FROM public.fn_search_posts(@Query, @BoardId, @IncludePrivateBoards, @Skip, @Take)",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take });
-            return (rows.Select(MapToPost).ToList(), (int)totalCount);
+            return PostgreSqlSearchGuard.Run(() =>
+            {
+                using var connection = _connectionFactory.CreateConnection();
+                var totalCount = connection.ExecuteScalar<long>(
+                    "SELECT public.fn_search_posts_count(@Query, @BoardId, @IncludePrivateBoards)",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards }, commandTimeout: _searchTimeoutSeconds);
+                var rows = connection.Query<PostRow>(
+                    $"SELECT {SelectColumns} FROM public.fn_search_posts(@Query, @BoardId, @IncludePrivateBoards, @Skip, @Take)",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take }, commandTimeout: _searchTimeoutSeconds);
+                return (rows.Select(MapToPost).ToList(), (int)totalCount);
+            });
         }
 
         public IReadOnlyList<Post> GetByUserId(int userId, int take, bool includePrivateBoards, bool includeInactiveBoards)

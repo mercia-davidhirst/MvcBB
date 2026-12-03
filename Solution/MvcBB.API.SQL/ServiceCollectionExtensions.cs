@@ -34,6 +34,7 @@ namespace MvcBB.API.SQL
             services.AddScoped<IPasswordResetTokenRepository, SqlPasswordResetTokenRepository>();
             services.AddScoped<IRefreshTokenRepository, SqlRefreshTokenRepository>();
             services.AddScoped<IAnnouncementRepository, SqlAnnouncementRepository>();
+            services.AddScoped<IRedirectRuleRepository, SqlRedirectRuleRepository>();
             services.AddScoped<IDisplaySettingsRepository, SqlDisplaySettingsRepository>();
             services.AddScoped<IPasswordPolicyRepository, SqlPasswordPolicyRepository>();
             services.AddScoped<IModRepository, SqlModRepository>();

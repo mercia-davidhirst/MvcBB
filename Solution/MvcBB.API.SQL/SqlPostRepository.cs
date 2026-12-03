@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using MvcBB.Shared.Interfaces;
+using MvcBB.Shared.Models.Search;
 using MvcBB.Shared.Models.Post;
 
 namespace MvcBB.API.SQL
@@ -15,10 +16,12 @@ namespace MvcBB.API.SQL
     public class SqlPostRepository : IPostRepository
     {
         private readonly ISqlConnectionFactory _connectionFactory;
+        private readonly int _searchTimeoutSeconds;
 
-        public SqlPostRepository(ISqlConnectionFactory connectionFactory)
+        public SqlPostRepository(ISqlConnectionFactory connectionFactory, SearchLimits? searchLimits = null)
         {
             _connectionFactory = connectionFactory;
+            _searchTimeoutSeconds = (searchLimits ?? SearchLimits.Default).TimeoutSeconds;
         }
 
         public IReadOnlyList<Post> GetAll()
@@ -130,16 +133,19 @@ namespace MvcBB.API.SQL
 
         public (IReadOnlyList<Post> Items, int TotalCount) Search(string query, int? boardId, bool includePrivateBoards, int skip, int take)
         {
-            using var connection = _connectionFactory.CreateConnection();
-            var totalCount = connection.ExecuteScalar<int>(
-                "dbo.usp_Search_PostsCount",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards },
-                commandType: CommandType.StoredProcedure);
-            var rows = connection.Query<PostRow>(
-                "dbo.usp_Search_Posts",
-                new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take },
-                commandType: CommandType.StoredProcedure);
-            return (rows.Select(MapToPost).ToList(), totalCount);
+            return SqlSearchGuard.Run(() =>
+            {
+                using var connection = _connectionFactory.CreateConnection();
+                var totalCount = connection.ExecuteScalar<int>(
+                    "dbo.usp_Search_PostsCount",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards },
+                    commandType: CommandType.StoredProcedure, commandTimeout: _searchTimeoutSeconds);
+                var rows = connection.Query<PostRow>(
+                    "dbo.usp_Search_Posts",
+                    new { Query = query, BoardId = boardId, IncludePrivateBoards = includePrivateBoards, Skip = skip, Take = take },
+                    commandType: CommandType.StoredProcedure, commandTimeout: _searchTimeoutSeconds);
+                return (rows.Select(MapToPost).ToList(), totalCount);
+            });
         }
 
         public IReadOnlyList<Post> GetByUserId(int userId, int take, bool includePrivateBoards, bool includeInactiveBoards)

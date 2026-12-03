@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using MvcBB.App.Models;
 using MvcBB.App.Interfaces;
 using MvcBB.Shared.Models.Search;
@@ -46,6 +46,9 @@ namespace MvcBB.App.Controllers
                     PageSize = searchResponse.PageSize,
                     TotalResults = searchResponse.TotalResults,
                     TotalPages = searchResponse.TotalPages,
+                    PageLimited = searchResponse.PageLimited,
+                    MaxPage = searchResponse.MaxPage,
+                    TimedOut = searchResponse.TimedOut,
                     Results = searchResponse.Results,
                     Boards = boards
                 };

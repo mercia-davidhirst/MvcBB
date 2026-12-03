@@ -1,0 +1,12 @@
+@using MvcBB.Shared.Models.Redirect
+@model RedirectRuleModel
+@{
+    ViewData["Title"] = "Edit Redirect";
+    Layout = "_AdminLayout";
+}
+
+<partial name="_Form" model="Model" />
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

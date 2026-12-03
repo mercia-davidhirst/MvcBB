@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using MvcBB.Shared.Interfaces;
+using MvcBB.Shared.Models.Search;
 using MvcBB.Shared.Models.User;
 
 namespace MvcBB.API.PostgreSql
@@ -18,10 +19,12 @@ namespace MvcBB.API.PostgreSql
             "id, username::text AS username, password_hash, email::text AS email, created_at, last_login_at, role, signature, bio, avatar_url, show_email, custom_title, must_change_password, locked_until, last_login_ip, auto_jump_to_unread, birth_day, birth_month, birth_year";
 
         private readonly IPostgreSqlConnectionFactory _connectionFactory;
+        private readonly int _searchTimeoutSeconds;
 
-        public PostgreSqlUserRepository(IPostgreSqlConnectionFactory connectionFactory)
+        public PostgreSqlUserRepository(IPostgreSqlConnectionFactory connectionFactory, SearchLimits? searchLimits = null)
         {
             _connectionFactory = connectionFactory;
+            _searchTimeoutSeconds = (searchLimits ?? SearchLimits.Default).TimeoutSeconds;
         }
 
         public IReadOnlyList<User> GetAll()
@@ -235,14 +238,17 @@ namespace MvcBB.API.PostgreSql
 
         public (IReadOnlyList<User> Items, int TotalCount) Search(string query, int skip, int take)
         {
-            using var connection = _connectionFactory.CreateConnection();
-            var totalCount = connection.ExecuteScalar<long>(
-                "SELECT public.fn_search_users_count(@Query)",
-                new { Query = query });
-            var rows = connection.Query<User>(
-                $"SELECT {SelectColumns} FROM public.fn_search_users(@Query, @Skip, @Take)",
-                new { Query = query, Skip = skip, Take = take });
-            return (rows.ToList(), (int)totalCount);
+            return PostgreSqlSearchGuard.Run(() =>
+            {
+                using var connection = _connectionFactory.CreateConnection();
+                var totalCount = connection.ExecuteScalar<long>(
+                    "SELECT public.fn_search_users_count(@Query)",
+                    new { Query = query }, commandTimeout: _searchTimeoutSeconds);
+                var rows = connection.Query<User>(
+                    $"SELECT {SelectColumns} FROM public.fn_search_users(@Query, @Skip, @Take)",
+                    new { Query = query, Skip = skip, Take = take }, commandTimeout: _searchTimeoutSeconds);
+                return (rows.ToList(), (int)totalCount);
+            });
         }
 
         public (IReadOnlyList<User> Items, int TotalCount) GetMembersPage(UserRole? role, string? search, string? sortBy, bool sortDescending, int skip, int take, bool searchEmail = false)
