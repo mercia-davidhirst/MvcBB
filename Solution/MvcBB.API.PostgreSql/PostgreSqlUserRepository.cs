@@ -202,11 +202,9 @@ namespace MvcBB.API.PostgreSql
 
             using var connection = _connectionFactory.CreateConnection();
             var rows = connection.Query<UsernameCountRow>(
-                @"SELECT u.username::text AS username, COUNT(p.id) AS count
+                @"SELECT u.username::text AS username, u.post_count AS count
                   FROM public.users u
-                  LEFT JOIN public.posts p ON p.created_by_user_id = u.id AND p.is_deleted = FALSE
-                  WHERE u.username = ANY(@Usernames)
-                  GROUP BY u.username",
+                  WHERE u.username = ANY(@Usernames)",
                 new { Usernames = nameList });
             return rows.ToDictionary(r => r.Username, r => r.Count, StringComparer.OrdinalIgnoreCase);
         }
@@ -221,11 +219,9 @@ namespace MvcBB.API.PostgreSql
 
             using var connection = _connectionFactory.CreateConnection();
             var rows = connection.Query<UsernameCountRow>(
-                @"SELECT u.username::text AS username, COUNT(t.id) AS count
+                @"SELECT u.username::text AS username, u.thread_count AS count
                   FROM public.users u
-                  LEFT JOIN public.threads t ON t.created_by_user_id = u.id
-                  WHERE u.username = ANY(@Usernames)
-                  GROUP BY u.username",
+                  WHERE u.username = ANY(@Usernames)",
                 new { Usernames = nameList });
             return rows.ToDictionary(r => r.Username, r => r.Count, StringComparer.OrdinalIgnoreCase);
         }

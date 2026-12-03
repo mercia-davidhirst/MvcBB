@@ -99,6 +99,14 @@ namespace MvcBB.API.Controllers
             return Ok(_bbCodeService.GetSmilies());
         }
 
+        // The admin Manage Smilies list (a literal segment wins over {id} below).
+        [HttpGet("smilies/page")]
+        [Authorize(Roles = "Administrator")]
+        public ActionResult<SmiliePageResponse> GetSmiliesPage(string? search = null, int page = 1, int pageSize = 25)
+        {
+            return Ok(_bbCodeService.GetSmiliesPage(search, page, pageSize));
+        }
+
         [AllowAnonymous]
         [HttpGet("smilies/{id}")]
         public ActionResult<SmilieModel> GetSmilie(int id)

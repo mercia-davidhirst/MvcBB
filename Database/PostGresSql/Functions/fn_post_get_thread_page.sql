@@ -1,6 +1,6 @@
 -- Matches IPostRepository.GetThreadPage(int threadId, int skip, int take)
 -- One page of a discussion, in order (created_at, then id). The page's post
--- ids are picked from public.posts first (ix_posts_thread_id_created_at), so
+-- ids are picked from public.posts first (ix_posts_thread_id_created_at_id), so
 -- the view's per-row work is only done for the posts on this page.
 -- Depends on public.vw_post_details. Added in v1.4.0.
 

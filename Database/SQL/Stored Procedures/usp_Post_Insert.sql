@@ -16,9 +16,17 @@ CREATE PROCEDURE dbo.usp_Post_Insert
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRANSACTION;
 
     INSERT INTO dbo.Posts (Content, ThreadId, CreatedByUserId, CreatedAt, QuotedPostId, ImageUrl)
     OUTPUT inserted.Id
     VALUES (@Content, @ThreadId, @CreatedByUserId, ISNULL(@CreatedAt, SYSUTCDATETIME()), @QuotedPostId, @ImageUrl);
+
+    -- The author's running post count (Users.PostCount); a new post is never deleted.
+    UPDATE dbo.Users SET PostCount = PostCount + 1 WHERE Id = @CreatedByUserId;
+
+    COMMIT TRANSACTION;
 END;
 GO

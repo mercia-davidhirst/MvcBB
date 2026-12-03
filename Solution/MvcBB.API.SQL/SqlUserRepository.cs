@@ -193,11 +193,9 @@ namespace MvcBB.API.SQL
 
             using var connection = _connectionFactory.CreateConnection();
             var rows = connection.Query<UsernameCountRow>(
-                @"SELECT u.Username, COUNT(p.Id) AS Count
+                @"SELECT u.Username, u.PostCount AS Count
                   FROM dbo.Users u
-                  LEFT JOIN dbo.Posts p ON p.CreatedByUserId = u.Id AND p.IsDeleted = 0
-                  WHERE u.Username IN (SELECT value FROM OPENJSON(@Usernames))
-                  GROUP BY u.Username",
+                  WHERE u.Username IN (SELECT value FROM OPENJSON(@Usernames))",
                 new { Usernames = SqlListParameter.ToJson(nameList) });
             return rows.ToDictionary(r => r.Username, r => r.Count, StringComparer.OrdinalIgnoreCase);
         }
@@ -212,11 +210,9 @@ namespace MvcBB.API.SQL
 
             using var connection = _connectionFactory.CreateConnection();
             var rows = connection.Query<UsernameCountRow>(
-                @"SELECT u.Username, COUNT(t.Id) AS Count
+                @"SELECT u.Username, u.ThreadCount AS Count
                   FROM dbo.Users u
-                  LEFT JOIN dbo.Threads t ON t.CreatedByUserId = u.Id
-                  WHERE u.Username IN (SELECT value FROM OPENJSON(@Usernames))
-                  GROUP BY u.Username",
+                  WHERE u.Username IN (SELECT value FROM OPENJSON(@Usernames))",
                 new { Usernames = SqlListParameter.ToJson(nameList) });
             return rows.ToDictionary(r => r.Username, r => r.Count, StringComparer.OrdinalIgnoreCase);
         }

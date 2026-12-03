@@ -16,13 +16,24 @@ RETURNS BIGINT
 LANGUAGE sql
 STABLE
 AS $$
+    -- Same two-part match as fn_search_posts (content, then author username)
+    -- so each part can use its own index.
+    WITH matched AS (
+        SELECT p.id
+        FROM public.posts AS p
+        WHERE p.content ILIKE '%' || REPLACE(REPLACE(REPLACE(p_query, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+        UNION ALL
+        SELECT p.id
+        FROM public.posts AS p
+        INNER JOIN public.users AS creator ON creator.id = p.created_by_user_id
+        WHERE creator.username ILIKE '%' || REPLACE(REPLACE(REPLACE(p_query, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+          AND NOT (p.content ILIKE '%' || REPLACE(REPLACE(REPLACE(p_query, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+    )
     SELECT COUNT(*)
-    FROM public.posts AS p
+    FROM matched
+    INNER JOIN public.posts AS p ON p.id = matched.id
     INNER JOIN public.threads AS th ON th.id = p.thread_id
     INNER JOIN public.boards AS b ON b.id = th.board_id
-    INNER JOIN public.users AS creator ON creator.id = p.created_by_user_id
-    WHERE (p.content ILIKE '%' || REPLACE(REPLACE(REPLACE(p_query, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
-           OR creator.username ILIKE '%' || REPLACE(REPLACE(REPLACE(p_query, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
-      AND (p_board_id IS NULL OR b.id = p_board_id)
+    WHERE (p_board_id IS NULL OR b.id = p_board_id)
       AND (p_include_private_boards OR NOT b.is_private);
 $$;

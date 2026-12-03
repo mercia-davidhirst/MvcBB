@@ -89,6 +89,18 @@ namespace MvcBB.App.Services
             }
         }
 
+        public async Task RecordThreadViewAsync(int id)
+        {
+            try
+            {
+                using var response = await _httpClient.PostAsync($"api/threads/{id}/view", null);
+            }
+            catch (HttpRequestException)
+            {
+                // A missed view count is not worth failing the page for.
+            }
+        }
+
         /// <summary>
         /// Creates a new thread. Returns null when the API held it for a
         /// moderator's approval instead (HTTP 202), so it isn't a thread yet.

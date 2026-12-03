@@ -28,6 +28,18 @@ BEGIN
     DELETE FROM dbo.PostLikes
     WHERE PostId IN (SELECT Id FROM dbo.Posts WHERE ThreadId = @Id);
 
+    -- The thread's posts that still count come off their authors' running
+    -- post counts (Users.PostCount).
+    UPDATE u
+    SET u.PostCount = u.PostCount - c.Removed
+    FROM dbo.Users AS u
+    INNER JOIN (
+        SELECT CreatedByUserId, COUNT(*) AS Removed
+        FROM dbo.Posts
+        WHERE ThreadId = @Id AND IsDeleted = 0
+        GROUP BY CreatedByUserId
+    ) AS c ON c.CreatedByUserId = u.Id;
+
     DELETE FROM dbo.Posts WHERE ThreadId = @Id;
 
     DELETE v FROM dbo.PollVotes AS v
@@ -42,6 +54,13 @@ BEGIN
     DELETE FROM dbo.ThreadSubscriptions WHERE ThreadId = @Id;
     DELETE FROM dbo.Notifications WHERE ThreadId = @Id;
     DELETE FROM dbo.ModerationQueue WHERE ThreadId = @Id;
+
+    -- The author's running count of discussions started (Users.ThreadCount).
+    UPDATE u
+    SET u.ThreadCount = CASE WHEN u.ThreadCount > 0 THEN u.ThreadCount - 1 ELSE 0 END
+    FROM dbo.Users AS u
+    INNER JOIN dbo.Threads AS t ON t.CreatedByUserId = u.Id
+    WHERE t.Id = @Id;
 
     DELETE FROM dbo.Threads WHERE Id = @Id;
 

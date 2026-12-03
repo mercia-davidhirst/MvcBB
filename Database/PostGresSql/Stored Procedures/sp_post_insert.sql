@@ -21,5 +21,8 @@ BEGIN
     INSERT INTO public.posts (content, thread_id, created_by_user_id, quoted_post_id, image_url)
     VALUES (p_content, p_thread_id, p_created_by_user_id, p_quoted_post_id, p_image_url)
     RETURNING id INTO p_id;
+
+    -- The author's running post count (users.post_count); a new post is never deleted.
+    UPDATE public.users SET post_count = post_count + 1 WHERE id = p_created_by_user_id;
 END;
 $$;

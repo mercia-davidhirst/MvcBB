@@ -3,11 +3,15 @@
 @{
     ViewData["Title"] = "Edit Smilie";
     Layout = "_AdminLayout";
+
+    // Back to the exact search/page of the list this smilie was opened from.
+    var returnUrl = Context.Request.Query["returnUrl"].ToString();
+    if (!Url.IsLocalUrl(returnUrl)) returnUrl = null;
 }
 
 <div class="card">
     <div class="card-body">
-        <form asp-action="EditSmilie" method="post" enctype="multipart/form-data">
+        <form asp-action="EditSmilie" asp-route-returnUrl="@returnUrl" method="post" enctype="multipart/form-data">
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="Id" />
             <input type="hidden" asp-for="ImagePath" />
@@ -50,12 +54,12 @@
                 <label asp-for="SortOrder" class="form-label"></label>
                 <input asp-for="SortOrder" class="form-control" type="number" />
                 <span asp-validation-for="SortOrder" class="text-danger"></span>
-                <small class="form-text text-muted">The order in which this smilie appears in lists (lower numbers first)</small>
+                <small class="form-text text-muted">Lower numbers come first. The first 12 active smilies appear as buttons on the post editor toolbar; the rest are in its "more smilies" picker, which is listed alphabetically by description.</small>
             </div>
 
             <div class="mb-3">
                 <button type="submit" class="btn btn-primary">Save Changes</button>
-                <a asp-action="Smilies" class="btn btn-secondary">Cancel</a>
+                <a href="@(returnUrl ?? Url.Action("Smilies"))" class="btn btn-secondary">Cancel</a>
             </div>
         </form>
     </div>

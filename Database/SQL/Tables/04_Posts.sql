@@ -78,6 +78,35 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_Posts_ThreadId_CreatedByUserId ON dbo.Posts (ThreadId, CreatedByUserId);
 END
 GO
+-- Supports usp_Post_GetByUserId (a member's most recent posts for their
+-- profile page): it reads the newest @Take rows straight off this index
+-- instead of every post the member ever made.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Posts_CreatedByUserId_CreatedAt' AND object_id = OBJECT_ID('dbo.Posts'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_Posts_CreatedByUserId_CreatedAt ON dbo.Posts (CreatedByUserId, CreatedAt DESC) INCLUDE (IsDeleted, ThreadId);
+END
+GO
+-- Optional full-text index on the post text, used by usp_Search_Posts and
+-- usp_Search_PostsCount (via dbo.ufn_Search_FullTextQuery) for plain-word
+-- searches. Only created when the SQL Server Full-Text Search feature is
+-- installed; without it (LocalDB, Express without Advanced Services, some
+-- hosts) or if the login may not create one, this just prints a note and
+-- searches keep using LIKE '%text%'. STOPLIST = OFF indexes every word, so a
+-- search for "the" works. The index builds in the background and searches use
+-- LIKE until the first build has finished.
+IF FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') = 1
+   AND NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID('dbo.Posts'))
+BEGIN
+    BEGIN TRY
+        IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = 'ftc_MvcBB')
+            EXEC(N'CREATE FULLTEXT CATALOG ftc_MvcBB');
+        EXEC(N'CREATE FULLTEXT INDEX ON dbo.Posts (Content) KEY INDEX PK_Posts ON ftc_MvcBB WITH (CHANGE_TRACKING = AUTO, STOPLIST = OFF)');
+    END TRY
+    BEGIN CATCH
+        PRINT 'Note: the full-text index on dbo.Posts was not created (' + ERROR_MESSAGE() + '). Searching inside posts will use the slower LIKE search.';
+    END CATCH
+END
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Posts') AND name = 'IsImportedData')
 BEGIN
     ALTER TABLE dbo.Posts ADD IsImportedData BIT NOT NULL CONSTRAINT DF_Posts_IsImportedData DEFAULT (0);

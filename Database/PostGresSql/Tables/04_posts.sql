@@ -39,8 +39,22 @@ CREATE TABLE IF NOT EXISTS public.posts
     CONSTRAINT ck_posts_content_length CHECK (char_length(content) <= 10000)
 );
 
-CREATE INDEX IF NOT EXISTS ix_posts_thread_id_created_at ON public.posts (thread_id, created_at);
+-- (thread_id, created_at, id) is the order a discussion is read in
+-- (fn_post_get_thread_page, fn_post_get_thread_location), so a page deep into
+-- a very long discussion is found without sorting the whole thread. It
+-- replaces the older (thread_id, created_at) index, which it fully covers.
+CREATE INDEX IF NOT EXISTS ix_posts_thread_id_created_at_id ON public.posts (thread_id, created_at, id);
+DROP INDEX IF EXISTS public.ix_posts_thread_id_created_at;
 CREATE INDEX IF NOT EXISTS ix_posts_created_by_user_id ON public.posts (created_by_user_id) INCLUDE (is_deleted);
+-- Supports fn_post_get_by_user_id (a member's most recent posts for their
+-- profile page): the newest rows are read straight off this index instead of
+-- every post the member ever made.
+CREATE INDEX IF NOT EXISTS ix_posts_created_by_user_id_created_at ON public.posts (created_by_user_id, created_at DESC) INCLUDE (is_deleted, thread_id);
+-- Supports fn_search_posts / fn_search_posts_count: lets a search for
+-- text inside posts (ILIKE '%text%') find the matching posts without reading
+-- every post. Uses the pg_trgm extension (00_extensions.sql). Searches under
+-- three characters, or for text that most posts contain, still scan.
+CREATE INDEX IF NOT EXISTS ix_posts_content_trgm ON public.posts USING gin (content gin_trgm_ops);
 -- Supports IPostRepository.HasPostInThread, used to decide whether a new
 -- post makes its author a new distinct participant on the thread.
 CREATE INDEX IF NOT EXISTS ix_posts_thread_id_created_by_user_id ON public.posts (thread_id, created_by_user_id);

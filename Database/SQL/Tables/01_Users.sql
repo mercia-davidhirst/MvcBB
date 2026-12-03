@@ -7,11 +7,19 @@
         (StringComparison.OrdinalIgnoreCase); this relies on the database/column
         using a case-insensitive collation (SQL Server's default CI_AS collations
         already satisfy this).
-      - ThreadCount/PostCount on the User model are NOT persisted here: the
-        repository exposes CountPostsByUsername/CountThreadsByUsername as
-        computed queries (see usp_User_CountPostsByUsername /
-        usp_User_CountThreadsByUsername), so storing running totals would just
-        be a duplicate of derivable data.
+      - PostCount is the number of the member's posts that are not soft-deleted.
+        It is a running total kept up to date by usp_Post_Insert, usp_Post_Update
+        (when a post is deleted or restored), usp_Post_Delete and
+        usp_Thread_Delete, so showing it beside every post doesn't mean
+        counting the member's whole post history on every page view
+        (vw_PostDetails reads it). Upgrades/v1.5.1.sql adds it to an older
+        database and recounts it; re-running install.ps1 recounts it again.
+      - ThreadCount is the number of discussions the member started. It is a
+        running total kept up to date by usp_Thread_Insert and
+        usp_Thread_Delete, so the members list's sort by threads and
+        usp_User_CountThreadsByUsername read it instead of counting every
+        thread of every member. Upgrades/v1.5.1.sql adds it to an older
+        database and recounts it; re-running install.ps1 recounts it again.
       - Role mirrors MvcBB.Shared.Models.User.UserRole: 0 = User, 1 = Moderator,
         2 = Administrator, 3 = Deleted. A Deleted row has had Username/Email/
         PasswordHash/Signature/Bio/AvatarUrl overwritten with generic
@@ -50,6 +58,8 @@ BEGIN
         BirthDay        TINYINT            NULL,
         BirthMonth      TINYINT            NULL,
         BirthYear       SMALLINT           NULL,
+        PostCount       INT                NOT NULL CONSTRAINT DF_Users_PostCount DEFAULT (0),
+        ThreadCount     INT                NOT NULL CONSTRAINT DF_Users_ThreadCount DEFAULT (0),
         CONSTRAINT PK_Users PRIMARY KEY CLUSTERED (Id),
         CONSTRAINT UQ_Users_Username UNIQUE (Username),
         CONSTRAINT UQ_Users_Email UNIQUE (Email),

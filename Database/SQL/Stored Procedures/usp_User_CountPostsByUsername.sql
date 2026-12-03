@@ -13,10 +13,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT COUNT(*) AS PostCount
-    FROM dbo.Posts AS p
-    INNER JOIN dbo.Users AS u ON u.Id = p.CreatedByUserId
-    WHERE u.Username = @Username
-      AND p.IsDeleted = 0;
+    -- Reads the running total in Users.PostCount rather than counting posts.
+    SELECT ISNULL((SELECT PostCount FROM dbo.Users WHERE Username = @Username), 0) AS PostCount;
 END;
 GO

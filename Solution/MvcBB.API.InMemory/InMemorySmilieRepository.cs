@@ -14,6 +14,24 @@ namespace MvcBB.API.InMemory
 
         public IReadOnlyList<SmilieModel> GetAll() => _store.Smilies.OrderBy(s => s.SortOrder).ToList();
 
+        public (IReadOnlyList<SmilieModel> Items, int TotalCount) GetPage(string? search, int skip, int take)
+        {
+            IEnumerable<SmilieModel> query = _store.Smilies;
+            if (!string.IsNullOrEmpty(search))
+            {
+                query = query.Where(s =>
+                    s.Code.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    s.Description.Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var matches = query
+                .OrderBy(s => s.Description, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Code, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Id)
+                .ToList();
+            return (matches.Skip(skip).Take(take).ToList(), matches.Count);
+        }
+
         public SmilieModel? GetById(int id) => _store.Smilies.FirstOrDefault(s => s.Id == id);
 
         public SmilieModel Add(SmilieModel smilie)

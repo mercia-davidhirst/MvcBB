@@ -11,9 +11,6 @@ RETURNS INTEGER
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT COUNT(*)::INTEGER
-    FROM public.posts p
-    INNER JOIN public.users u ON u.id = p.created_by_user_id
-    WHERE u.username = p_username
-      AND p.is_deleted = FALSE;
+    -- Reads the running total in users.post_count rather than counting posts.
+    SELECT COALESCE((SELECT post_count FROM public.users WHERE username = p_username), 0)::INTEGER;
 $$;

@@ -17,6 +17,7 @@ namespace MvcBB.App.Interfaces
         Task DeleteBBCodeTagAsync(int id);
 
         Task<IEnumerable<SmilieModel>> GetSmiliesAsync();
+        Task<SmiliePageResponse> GetSmiliesPageAsync(string? search, int page, int pageSize);
         Task<SmilieModel?> GetSmilieAsync(int id);
         Task AddSmilieAsync(SmilieModel model);
         Task UpdateSmilieAsync(int id, SmilieModel model);

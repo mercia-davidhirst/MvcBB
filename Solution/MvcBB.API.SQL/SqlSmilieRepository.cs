@@ -20,6 +20,14 @@ namespace MvcBB.API.SQL
             return connection.Query<SmilieModel>("dbo.usp_Smilie_GetAll", commandType: CommandType.StoredProcedure).ToList();
         }
 
+        public (IReadOnlyList<SmilieModel> Items, int TotalCount) GetPage(string? search, int skip, int take)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            var total = connection.ExecuteScalar<int>("dbo.usp_Smilie_GetPageCount", new { Search = search }, commandType: CommandType.StoredProcedure);
+            var rows = connection.Query<SmilieModel>("dbo.usp_Smilie_GetPage", new { Search = search, Skip = skip, Take = take }, commandType: CommandType.StoredProcedure);
+            return (rows.ToList(), total);
+        }
+
         public SmilieModel? GetById(int id)
         {
             using var connection = _connectionFactory.CreateConnection();

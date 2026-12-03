@@ -446,6 +446,103 @@ public.
 
 ## Release history
 
+### v1.5.1
+
+Fixes:
+
+- **Thread view counts** were bumped every time a thread was fetched, so each
+  page turned, refresh, and visit to the reply or edit page counted as a view,
+  as did search-engine crawlers, and two simultaneous views could lose a
+  count. A view is now counted once per visit to a discussion's first page
+  (including a member opening it at their first unread post), never when
+  paging on, jumping to a post or opening the last page, and never for
+  bots and crawlers. The count is a single atomic `ViewCount + 1` update
+  through a new `POST api/threads/{id}/view` endpoint. `GET api/threads/{id}`
+  no longer counts.
+
+- **Discussion, board and member totals could be wrong.** A discussion's stored
+  post count, its number of participants, and the last-post time and author,
+  and each board's discussion and post counts and last post, drifted from the
+  real data, especially in a forum loaded from a bulk import (every
+  discussion's post count was one short, and the participant count was never
+  filled in). A discussion's post count is now every post in it, the opening
+  post included, so a new discussion has 1 post and 0 replies, and the board
+  totals add up from the discussions. The upgrade recounts all of these from
+  the posts; a discussion that has no posts at all is set to 0.
+
+Improvements:
+
+- **Manage Smilies** (admin) can now be searched by code or description
+  (case-insensitive), is listed alphabetically by description instead of by
+  Order, and is paginated 25 to a page with the search kept across pages. Edit
+  and delete return to the same page of the list. It is served by a new
+  `GET api/bbcode/smilies/page` endpoint (administrators only) backed by
+  `usp_Smilie_GetPage` / `fn_smilie_get_page` and their `...Count` partners,
+  which `install.ps1` creates; there are no table changes. The Order value is
+  unchanged and still decides which 12 smilies show as buttons on the post
+  editor toolbar, and the help text on the add and edit pages now says so.
+
+Performance:
+
+- **Pages of a long discussion load faster.** The "Posts: n" shown beside each
+  post used to be counted on every page view by scanning each author's whole
+  post history, which cost more the more prolific the authors were. It is now
+  a running total kept on the member (`Users.PostCount` /
+  `users.post_count`: posts that are not soft-deleted), updated when a post is
+  added, deleted, restored or removed with its thread. On a copy of a
+  66,000-post discussion the database time for a middle page fell from about
+  16 ms to 2 ms, with identical results. The members list's sort by posts and
+  the new-member post threshold read the same total.
+- **Discussions started** is likewise a running total kept on the member
+  (`Users.ThreadCount` / `users.thread_count`, updated when a discussion is
+  created or deleted), so the members list's sort by threads and a member's
+  thread count no longer count every member's discussions each time.
+- **A member's recent posts (their profile page) load faster.** The newest
+  posts are found first, from a new `(author, date)` index on posts, and only
+  those are built up for display, where before every post the member had ever
+  made was assembled and sorted. On a copy of a forum with a member of 25,000
+  posts the database time fell from about 100 ms to about 20 ms on SQL Server
+  (17,000 page reads to 300) and from 68 ms to under 1 ms on PostgreSQL.
+- **PostgreSQL:** searching inside posts uses a trigram index (the `pg_trgm`
+  extension, which `install.ps1` enables; it needs no superuser) on the post
+  text. A search for a word that few posts contain went from about 250 ms to
+  about 1 ms on 230,000 posts; a very common word, or one under three
+  characters, still reads every post, as before. Pages deep into a very long
+  discussion no longer sort the whole discussion (90 ms to 10 ms for a page
+  near the end of a 66,000-post thread), through a `(thread, date, id)` index
+  that replaces the old `(thread, date)` one. The new indexes take a few
+  seconds to build on a large forum and the text index adds roughly the size
+  of the posts table (62 MB for 65 MB of posts here).
+- **SQL Server: searching inside posts uses a full-text index when the server has
+  one.** `install.ps1` creates a full-text catalog and index on the post text
+  if the SQL Server Full-Text Search feature is installed (it is not on LocalDB
+  or Express without Advanced Services, and may not be on shared hosting; there
+  it prints a note and searching stays as before). The index builds in the
+  background, and searches use the old method until its first build finishes.
+  On a copy of a forum with 230,000 posts, a search for a word few posts use
+  went from about 4.7 seconds to about 40 ms, and a two-word search from 2.3
+  seconds to about 80 ms. A word that more than 10,000 posts contain, or a
+  search of under three characters or containing anything but letters, digits
+  and spaces, still uses the old method. Because full-text matches whole words
+  and word beginnings, a search no longer finds text in the middle of a word
+  ('welc' finds "welcome" but 'elcom' does not, and 'red car' no longer
+  finds "hundred cars"), where it is used. Posts by a member whose username matches are still
+  found.
+
+Upgrading from v1.5.0: run `install.ps1` for your database (or
+`Upgrades/v1.5.1.sql` followed by the recreated views and procedures) before
+or together with deploying the new build of the App and API, which must be
+upgraded together. The upgrade adds the `PostCount` and `ThreadCount` columns, counts every
+member's posts and discussions, recounts the totals stored on discussions and
+boards, and adds the new post indexes (on PostgreSQL, enables `pg_trgm`; on SQL Server,
+creates the full-text index if the feature is installed),
+which takes from a few seconds to a minute on a large forum; running it again
+is safe and only corrects totals that are wrong. Posts added or removed
+without going through the stored procedures (a data import, say) leave the
+totals out of date until `install.ps1` is run again. Existing view counts are
+kept and there are no configuration changes. Copy the whole publish output when
+deploying. Mods don't need rebuilding; ModKit is unchanged at 1.3.0.
+
 ### v1.5.0
 
 New features:

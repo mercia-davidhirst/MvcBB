@@ -61,6 +61,12 @@ namespace MvcBB.API.SQL
             return MapToThread(row);
         }
 
+        public void IncrementViewCount(int id)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            connection.Execute("UPDATE dbo.Threads SET ViewCount = ViewCount + 1 WHERE Id = @Id", new { Id = id });
+        }
+
         public void Update(ForumThread thread)
         {
             using var connection = _connectionFactory.CreateConnection();

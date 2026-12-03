@@ -8,6 +8,8 @@ namespace MvcBB.App.Interfaces
     {
         Task<ThreadListResponse> GetThreadsAsync(int? boardId = null, int page = 1, int? pageSize = null);
         Task<ThreadResponse> GetThreadAsync(int id);
+        /// <summary>Counts one view of the thread. Never throws: a failed count must not stop the page opening.</summary>
+        Task RecordThreadViewAsync(int id);
         /// <summary>Null when the thread was held for a moderator's approval instead.</summary>
         Task<ThreadResponse?> CreateThreadAsync(CreateForumThreadRequest request);
         Task UpdateThreadAsync(int id, UpdateForumThreadRequest request);

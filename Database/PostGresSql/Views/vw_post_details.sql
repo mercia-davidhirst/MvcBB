@@ -37,17 +37,11 @@ SELECT
     p.is_imported_data,
     creator.avatar_url                 AS user_avatar,
     creator.signature                  AS user_signature,
-    post_counts.user_post_count,
+    creator.post_count                 AS user_post_count,
     creator.created_at                 AS user_joined_at,
     public.fn_role_name(creator.role)  AS user_role
 FROM public.posts AS p
 INNER JOIN public.threads AS t ON t.id = p.thread_id
 INNER JOIN public.users AS creator ON creator.id = p.created_by_user_id
 LEFT JOIN public.users AS updater ON updater.id = p.updated_by_user_id
-LEFT JOIN public.users AS deleter ON deleter.id = p.deleted_by_user_id
-CROSS JOIN LATERAL (
-    SELECT COUNT(*) AS user_post_count
-    FROM public.posts AS cp
-    WHERE cp.created_by_user_id = p.created_by_user_id
-      AND cp.is_deleted = FALSE
-) AS post_counts;
+LEFT JOIN public.users AS deleter ON deleter.id = p.deleted_by_user_id;

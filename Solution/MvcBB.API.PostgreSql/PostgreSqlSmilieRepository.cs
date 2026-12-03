@@ -19,6 +19,14 @@ namespace MvcBB.API.PostgreSql
             return connection.Query<SmilieModel>("SELECT * FROM public.fn_smilie_get_all()").ToList();
         }
 
+        public (IReadOnlyList<SmilieModel> Items, int TotalCount) GetPage(string? search, int skip, int take)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            var total = connection.ExecuteScalar<long>("SELECT public.fn_smilie_get_page_count(@Search)", new { Search = search });
+            var rows = connection.Query<SmilieModel>("SELECT * FROM public.fn_smilie_get_page(@Search, @Skip, @Take)", new { Search = search, Skip = skip, Take = take });
+            return (rows.ToList(), (int)total);
+        }
+
         public SmilieModel? GetById(int id)
         {
             using var connection = _connectionFactory.CreateConnection();

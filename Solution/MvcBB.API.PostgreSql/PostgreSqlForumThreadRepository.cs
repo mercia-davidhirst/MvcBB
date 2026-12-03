@@ -62,6 +62,12 @@ namespace MvcBB.API.PostgreSql
             return MapToThread(row);
         }
 
+        public void IncrementViewCount(int id)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            connection.Execute("UPDATE public.threads SET view_count = view_count + 1 WHERE id = @Id", new { Id = id });
+        }
+
         public void Update(ForumThread thread)
         {
             using var connection = _connectionFactory.CreateConnection();

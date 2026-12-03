@@ -1,8 +1,8 @@
 -- Matches IUserRepository.GetMembersPage(UserRole? role, string? search,
 -- string? sortBy, bool sortDescending, int skip, int take) - filters by
 -- role/username (and email, when p_search_email - admin User Management
--- only, never the public Members list), sorts (including by post/thread count, via a correlated
--- subquery) and paginates entirely in SQL instead of the caller loading
+-- only, never the public Members list), sorts (including by post/thread count, from the running totals kept on the user)
+-- and paginates entirely in SQL instead of the caller loading
 -- every user in the table first.
 --
 -- The CASE-per-sort-option ORDER BY is the standard trick for a dynamic
@@ -39,13 +39,13 @@ AS $$
         CASE WHEN LOWER(p_sort_by) = 'joined' AND NOT p_sort_descending THEN u.created_at END ASC NULLS LAST,
         CASE WHEN LOWER(p_sort_by) = 'joined' AND p_sort_descending THEN u.created_at END DESC NULLS LAST,
         CASE WHEN LOWER(p_sort_by) = 'posts' AND NOT p_sort_descending
-             THEN (SELECT COUNT(*) FROM public.posts p WHERE p.created_by_user_id = u.id AND p.is_deleted = FALSE) END ASC NULLS LAST,
+             THEN u.post_count END ASC NULLS LAST,
         CASE WHEN LOWER(p_sort_by) = 'posts' AND p_sort_descending
-             THEN (SELECT COUNT(*) FROM public.posts p WHERE p.created_by_user_id = u.id AND p.is_deleted = FALSE) END DESC NULLS LAST,
+             THEN u.post_count END DESC NULLS LAST,
         CASE WHEN LOWER(p_sort_by) = 'threads' AND NOT p_sort_descending
-             THEN (SELECT COUNT(*) FROM public.threads t WHERE t.created_by_user_id = u.id) END ASC NULLS LAST,
+             THEN u.thread_count END ASC NULLS LAST,
         CASE WHEN LOWER(p_sort_by) = 'threads' AND p_sort_descending
-             THEN (SELECT COUNT(*) FROM public.threads t WHERE t.created_by_user_id = u.id) END DESC NULLS LAST,
+             THEN u.thread_count END DESC NULLS LAST,
         CASE WHEN LOWER(p_sort_by) = 'username' AND p_sort_descending THEN u.username END DESC NULLS LAST,
         CASE WHEN COALESCE(LOWER(p_sort_by), '') NOT IN ('joined', 'posts', 'threads')
                   AND NOT (LOWER(p_sort_by) = 'username' AND p_sort_descending)

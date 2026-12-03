@@ -131,9 +131,6 @@ namespace MvcBB.API.Controllers
                 return NotFound(new { message = "Thread not found" });
             }
 
-            thread.ViewCount++;
-            _threadRepository.Update(thread);
-
             var response = MapToThreadResponses(new[] { thread }).Single();
 
             // Only the single-thread view needs the viewer's read position
@@ -161,6 +158,25 @@ namespace MvcBB.API.Controllers
             }
 
             return Ok(response);
+        }
+
+        /// <summary>
+        /// Counts one view of the thread. Fetching a thread doesn't count (the
+        /// reply and edit pages fetch it too); the discussion page calls this
+        /// itself, once per visit to its first page and never for bots.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpPost("{id}/view")]
+        public ActionResult RecordView(int id)
+        {
+            var thread = _threadRepository.GetById(id);
+            if (thread == null || !_visibility.CanSeeThread(thread))
+            {
+                return NotFound(new { message = "Thread not found" });
+            }
+
+            _threadRepository.IncrementViewCount(id);
+            return NoContent();
         }
 
         /// <summary>

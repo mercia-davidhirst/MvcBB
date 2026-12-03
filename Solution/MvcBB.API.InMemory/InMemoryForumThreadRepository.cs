@@ -28,6 +28,13 @@ namespace MvcBB.API.InMemory
             return Hydrate(thread);
         }
 
+        public void IncrementViewCount(int id)
+        {
+            var thread = _store.Threads.Find(t => t.Id == id);
+            if (thread != null)
+                thread.ViewCount++;
+        }
+
         public void Update(ForumThread thread)
         {
             var index = _store.Threads.FindIndex(t => t.Id == thread.Id);

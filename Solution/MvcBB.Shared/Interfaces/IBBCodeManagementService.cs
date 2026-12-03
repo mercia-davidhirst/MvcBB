@@ -14,6 +14,7 @@ namespace MvcBB.Shared.Interfaces
         void DeleteBBCodeTag(int id);
         
         IEnumerable<SmilieModel> GetSmilies();
+        SmiliePageResponse GetSmiliesPage(string? search, int page, int pageSize);
         SmilieModel GetSmilie(int id);
         void AddSmilie(SmilieModel model);
         void UpdateSmilie(int id, SmilieModel model);

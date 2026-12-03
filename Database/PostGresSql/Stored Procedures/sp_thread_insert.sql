@@ -27,5 +27,8 @@ BEGIN
     INSERT INTO public.threads (title, board_id, created_by_user_id, is_sticky, is_locked, view_count, post_count, participant_count, last_post_at, last_post_by_user_id)
     VALUES (p_title, p_board_id, p_created_by_user_id, p_is_sticky, p_is_locked, p_view_count, p_post_count, p_participant_count, p_last_post_at, p_last_post_by_user_id)
     RETURNING id INTO p_id;
+
+    -- The author's running count of discussions started (users.thread_count).
+    UPDATE public.users SET thread_count = thread_count + 1 WHERE id = p_created_by_user_id;
 END;
 $$;

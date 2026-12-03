@@ -22,6 +22,18 @@ BEGIN
     DELETE FROM public.post_likes
     WHERE post_id IN (SELECT id FROM public.posts WHERE thread_id = p_id);
 
+    -- The thread's posts that still count come off their authors' running
+    -- post counts (users.post_count).
+    UPDATE public.users AS u
+    SET post_count = u.post_count - c.removed
+    FROM (
+        SELECT created_by_user_id, COUNT(*)::INTEGER AS removed
+        FROM public.posts
+        WHERE thread_id = p_id AND NOT is_deleted
+        GROUP BY created_by_user_id
+    ) AS c
+    WHERE c.created_by_user_id = u.id;
+
     DELETE FROM public.posts WHERE thread_id = p_id;
 
     DELETE FROM public.poll_votes
@@ -34,6 +46,12 @@ BEGIN
     DELETE FROM public.thread_subscriptions WHERE thread_id = p_id;
     DELETE FROM public.notifications WHERE thread_id = p_id;
     DELETE FROM public.moderation_queue WHERE thread_id = p_id;
+
+    -- The author's running count of discussions started (users.thread_count).
+    UPDATE public.users AS u
+    SET thread_count = GREATEST(u.thread_count - 1, 0)
+    FROM public.threads AS t
+    WHERE t.id = p_id AND u.id = t.created_by_user_id;
 
     DELETE FROM public.threads WHERE id = p_id;
 END;

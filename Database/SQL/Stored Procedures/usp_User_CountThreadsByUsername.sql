@@ -11,9 +11,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT COUNT(*) AS ThreadCount
-    FROM dbo.Threads AS t
-    INNER JOIN dbo.Users AS u ON u.Id = t.CreatedByUserId
-    WHERE u.Username = @Username;
+    -- Reads the running total in Users.ThreadCount rather than counting threads.
+    SELECT ISNULL((SELECT ThreadCount FROM dbo.Users WHERE Username = @Username), 0) AS ThreadCount;
 END;
 GO

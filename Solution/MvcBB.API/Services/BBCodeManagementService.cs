@@ -68,6 +68,35 @@ namespace MvcBB.API.Services
 
         public IEnumerable<SmilieModel> GetSmilies() => _smilieRepository.GetAll();
 
+        public const int MaxSmiliePageSize = 100;
+
+        public SmiliePageResponse GetSmiliesPage(string? search, int page, int pageSize)
+        {
+            pageSize = Math.Clamp(pageSize, 1, MaxSmiliePageSize);
+            search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+            if (search is { Length: > 50 })
+                search = search[..50];
+
+            page = Math.Max(1, page);
+            var (items, total) = _smilieRepository.GetPage(search, (page - 1) * pageSize, pageSize);
+            var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+            if (page > totalPages)
+            {
+                // Past the end (e.g. the last smilie on the last page was deleted): serve the last page.
+                page = totalPages;
+                (items, total) = _smilieRepository.GetPage(search, (page - 1) * pageSize, pageSize);
+            }
+
+            return new SmiliePageResponse
+            {
+                Smilies = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = total,
+                TotalPages = totalPages
+            };
+        }
+
         public SmilieModel GetSmilie(int id) => _smilieRepository.GetById(id);
 
         public void AddSmilie(SmilieModel model)

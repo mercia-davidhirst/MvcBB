@@ -19,6 +19,17 @@ CREATE PROCEDURE dbo.usp_Post_Update
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRANSACTION;
+
+    -- Deleting or restoring a post moves its author's running post count
+    -- (Users.PostCount, which excludes soft-deleted posts); an ordinary edit
+    -- leaves it alone.
+    DECLARE @WasDeleted BIT, @AuthorId INT;
+    SELECT @WasDeleted = IsDeleted, @AuthorId = CreatedByUserId
+    FROM dbo.Posts WITH (UPDLOCK, ROWLOCK)
+    WHERE Id = @Id;
 
     UPDATE dbo.Posts
     SET Content = @Content,
@@ -33,5 +44,14 @@ BEGIN
         QuotedPostId = @QuotedPostId,
         ImageUrl = @ImageUrl
     WHERE Id = @Id;
+
+    IF @AuthorId IS NOT NULL AND @WasDeleted <> @IsDeleted
+    BEGIN
+        UPDATE dbo.Users
+        SET PostCount = PostCount + CASE WHEN @IsDeleted = 1 THEN -1 ELSE 1 END
+        WHERE Id = @AuthorId;
+    END
+
+    COMMIT TRANSACTION;
 END;
 GO

@@ -9,8 +9,6 @@ RETURNS INTEGER
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT COUNT(*)::INTEGER
-    FROM public.threads t
-    INNER JOIN public.users u ON u.id = t.created_by_user_id
-    WHERE u.username = p_username;
+    -- Reads the running total in users.thread_count rather than counting threads.
+    SELECT COALESCE((SELECT u.thread_count FROM public.users u WHERE u.username = p_username), 0);
 $$;

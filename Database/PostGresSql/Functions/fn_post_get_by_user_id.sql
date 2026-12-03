@@ -19,14 +19,24 @@ RETURNS SETOF public.vw_post_details
 LANGUAGE sql
 STABLE
 AS $$
+    -- Performance: the newest p_take post ids are found on the base tables
+    -- (ix_posts_created_by_user_id_created_at), and vw_post_details is joined
+    -- afterwards for just those rows, instead of being built for every post
+    -- the member ever made before sorting.
+    WITH page AS (
+        SELECT p.id, p.created_at
+        FROM public.posts AS p
+        INNER JOIN public.threads AS th ON th.id = p.thread_id
+        INNER JOIN public.boards AS b ON b.id = th.board_id
+        WHERE p.created_by_user_id = p_user_id
+          AND p.is_deleted = FALSE
+          AND (p_include_private_boards OR NOT b.is_private)
+          AND (p_include_inactive_boards OR b.is_active)
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT p_take
+    )
     SELECT pd.*
-    FROM public.vw_post_details AS pd
-    INNER JOIN public.threads AS th ON th.id = pd.thread_id
-    INNER JOIN public.boards AS b ON b.id = th.board_id
-    WHERE pd.created_by_user_id = p_user_id
-      AND pd.is_deleted = FALSE
-      AND (p_include_private_boards OR NOT b.is_private)
-      AND (p_include_inactive_boards OR b.is_active)
-    ORDER BY pd.created_at DESC
-    LIMIT p_take;
+    FROM page
+    INNER JOIN public.vw_post_details AS pd ON pd.id = page.id
+    ORDER BY page.created_at DESC, page.id DESC;
 $$;

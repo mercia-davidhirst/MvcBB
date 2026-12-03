@@ -37,18 +37,12 @@ SELECT
     p.IsImportedData,
     creator.AvatarUrl                  AS UserAvatar,
     creator.Signature                  AS UserSignature,
-    postCounts.UserPostCount,
+    creator.PostCount                  AS UserPostCount,
     creator.CreatedAt                  AS UserJoinedAt,
     dbo.ufn_RoleName(creator.Role)      AS UserRole
 FROM dbo.Posts AS p
 INNER JOIN dbo.Threads AS t ON t.Id = p.ThreadId
 INNER JOIN dbo.Users AS creator ON creator.Id = p.CreatedByUserId
 LEFT JOIN dbo.Users AS updater ON updater.Id = p.UpdatedByUserId
-LEFT JOIN dbo.Users AS deleter ON deleter.Id = p.DeletedByUserId
-CROSS APPLY (
-    SELECT COUNT(*) AS UserPostCount
-    FROM dbo.Posts AS cp
-    WHERE cp.CreatedByUserId = p.CreatedByUserId
-      AND cp.IsDeleted = 0
-) AS postCounts;
+LEFT JOIN dbo.Users AS deleter ON deleter.Id = p.DeletedByUserId;
 GO

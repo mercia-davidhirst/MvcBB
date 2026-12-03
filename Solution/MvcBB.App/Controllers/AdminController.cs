@@ -405,11 +405,36 @@ namespace MvcBB.App.Controllers
             return RedirectToAction(nameof(BBCode));
         }
 
-        public async Task<IActionResult> Smilies()
+        public async Task<IActionResult> Smilies(string? search = null, int page = 1)
         {
-            var smilies = await _bbCodeService.GetSmiliesAsync();
-            return View(smilies);
+            try
+            {
+                var response = await _bbCodeService.GetSmiliesPageAsync(
+                    search?.Trim(), Math.Max(1, page), AdminSmiliesViewModel.DefaultPageSize);
+
+                return View(new AdminSmiliesViewModel
+                {
+                    Search = search?.Trim(),
+                    Page = response.Page,
+                    PageSize = response.PageSize,
+                    TotalSmilies = response.TotalCount,
+                    TotalPages = response.TotalPages,
+                    Smilies = response.Smilies
+                });
+            }
+            catch (SessionExpiredException)
+            {
+                return await this.RedirectToSessionExpired();
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Failed to load smilies. Please try again later.";
+                return RedirectToAction(nameof(Dashboard));
+            }
         }
+
+        private IActionResult RedirectToSmilieList(string? returnUrl) =>
+            Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction(nameof(Smilies));
 
         public async Task<IActionResult> AddSmilie()
         {
@@ -453,7 +478,7 @@ namespace MvcBB.App.Controllers
             }
         }
 
-        public async Task<IActionResult> EditSmilie(int id)
+        public async Task<IActionResult> EditSmilie(int id, string? returnUrl = null)
         {
             var smilie = await _bbCodeService.GetSmilieAsync(id);
             if (smilie == null)
@@ -474,7 +499,7 @@ namespace MvcBB.App.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditSmilie(int id, SmilieViewModel model)
+        public async Task<IActionResult> EditSmilie(int id, SmilieViewModel model, string? returnUrl = null)
         {
             if (!ModelState.IsValid)
             {
@@ -492,7 +517,7 @@ namespace MvcBB.App.Controllers
 
                 await _bbCodeService.UpdateSmilieAsync(id, model);
                 TempData["Success"] = "Smilie updated successfully.";
-                return RedirectToAction(nameof(Smilies));
+                return RedirectToSmilieList(returnUrl);
             }
             catch (SessionExpiredException)
             {
@@ -512,7 +537,7 @@ namespace MvcBB.App.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteSmilie(int id)
+        public async Task<IActionResult> DeleteSmilie(int id, string? returnUrl = null)
         {
             try
             {
@@ -530,7 +555,7 @@ namespace MvcBB.App.Controllers
             {
                 TempData["Error"] = "Failed to delete smilie.";
             }
-            return RedirectToAction(nameof(Smilies));
+            return RedirectToSmilieList(returnUrl);
         }
 
         public async Task<IActionResult> Announcements()

@@ -50,6 +50,15 @@ namespace MvcBB.App.Controllers
                 var postPage = await _threadService.GetThreadPostPageAsync(id, page, postId, openAtUnread, last);
                 var posts = postPage.Posts;
 
+                // A view is one visit to the discussion, counted on its first
+                // page only (not each page turned, not a jump to a post or the
+                // last page) and never for search-engine bots and crawlers.
+                if ((page ?? 1) == 1 && postId == null && !last
+                    && !MvcBB.App.Services.BotDetector.IsBot(Request.Headers.UserAgent.ToString(), out _))
+                {
+                    await _threadService.RecordThreadViewAsync(id);
+                }
+
                 ViewData["Posts"] = posts;
                 ViewData["PostPage"] = postPage;
                 ViewData["Smilies"] = await _bbCodeService.GetAvailableSmiliesAsync();

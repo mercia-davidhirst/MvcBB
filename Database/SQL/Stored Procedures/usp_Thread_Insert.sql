@@ -18,6 +18,9 @@ CREATE PROCEDURE dbo.usp_Thread_Insert
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRANSACTION;
 
     -- TotalLikes is deliberately not a parameter here - it's owned
     -- exclusively by usp_PostLike_Add/Remove (always 0 for a brand new
@@ -30,5 +33,10 @@ BEGIN
     INSERT INTO dbo.Threads (Title, BoardId, CreatedByUserId, CreatedAt, IsSticky, IsLocked, ViewCount, PostCount, ParticipantCount, LastPostAt, LastPostByUserId)
     OUTPUT inserted.Id
     VALUES (@Title, @BoardId, @CreatedByUserId, ISNULL(@CreatedAt, SYSUTCDATETIME()), @IsSticky, @IsLocked, @ViewCount, @PostCount, @ParticipantCount, @LastPostAt, @LastPostByUserId);
+
+    -- The author's running count of discussions started (Users.ThreadCount).
+    UPDATE dbo.Users SET ThreadCount = ThreadCount + 1 WHERE Id = @CreatedByUserId;
+
+    COMMIT TRANSACTION;
 END;
 GO

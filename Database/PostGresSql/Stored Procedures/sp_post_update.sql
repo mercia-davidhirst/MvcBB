@@ -17,7 +17,18 @@ CREATE PROCEDURE public.sp_post_update(
 )
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    v_was_deleted BOOLEAN;
+    v_author_id INTEGER;
 BEGIN
+    -- Deleting or restoring a post moves its author's running post count
+    -- (users.post_count, which excludes soft-deleted posts); an ordinary edit
+    -- leaves it alone.
+    SELECT is_deleted, created_by_user_id INTO v_was_deleted, v_author_id
+    FROM public.posts
+    WHERE id = p_id
+    FOR UPDATE;
+
     UPDATE public.posts
     SET content = p_content,
         is_edited = p_is_edited,
@@ -31,5 +42,11 @@ BEGIN
         quoted_post_id = p_quoted_post_id,
         image_url = p_image_url
     WHERE id = p_id;
+
+    IF v_author_id IS NOT NULL AND v_was_deleted <> p_is_deleted THEN
+        UPDATE public.users
+        SET post_count = post_count + CASE WHEN p_is_deleted THEN -1 ELSE 1 END
+        WHERE id = v_author_id;
+    END IF;
 END;
 $$;

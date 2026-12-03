@@ -1,8 +1,8 @@
 -- Matches IUserRepository.GetMembersPage(UserRole? role, string? search,
 -- string? sortBy, bool sortDescending, int skip, int take) - filters by
 -- role/username (and email, when @SearchEmail = 1 - admin User
--- Management only, never the public Members list), sorts (including by post/thread count, via a correlated
--- subquery) and paginates entirely in SQL instead of the caller loading
+-- Management only, never the public Members list), sorts (including by post/thread count, from the running totals kept on the user)
+-- and paginates entirely in SQL instead of the caller loading
 -- every user in the table first.
 --
 -- The CASE-per-sort-option ORDER BY is the standard trick for a dynamic
@@ -43,13 +43,13 @@ BEGIN
         CASE WHEN @NormalizedSortBy = 'joined' AND @SortDescending = 0 THEN u.CreatedAt END ASC,
         CASE WHEN @NormalizedSortBy = 'joined' AND @SortDescending = 1 THEN u.CreatedAt END DESC,
         CASE WHEN @NormalizedSortBy = 'posts' AND @SortDescending = 0
-             THEN (SELECT COUNT(*) FROM dbo.Posts p WHERE p.CreatedByUserId = u.Id AND p.IsDeleted = 0) END ASC,
+             THEN u.PostCount END ASC,
         CASE WHEN @NormalizedSortBy = 'posts' AND @SortDescending = 1
-             THEN (SELECT COUNT(*) FROM dbo.Posts p WHERE p.CreatedByUserId = u.Id AND p.IsDeleted = 0) END DESC,
+             THEN u.PostCount END DESC,
         CASE WHEN @NormalizedSortBy = 'threads' AND @SortDescending = 0
-             THEN (SELECT COUNT(*) FROM dbo.Threads t WHERE t.CreatedByUserId = u.Id) END ASC,
+             THEN u.ThreadCount END ASC,
         CASE WHEN @NormalizedSortBy = 'threads' AND @SortDescending = 1
-             THEN (SELECT COUNT(*) FROM dbo.Threads t WHERE t.CreatedByUserId = u.Id) END DESC,
+             THEN u.ThreadCount END DESC,
         CASE WHEN @NormalizedSortBy = 'username' AND @SortDescending = 1 THEN u.Username END DESC,
         CASE WHEN @NormalizedSortBy NOT IN ('joined', 'posts', 'threads')
                   AND NOT (@NormalizedSortBy = 'username' AND @SortDescending = 1)

@@ -7,7 +7,7 @@
 .DESCRIPTION
     Runs every .sql script under this folder through psql, in the order
     required by their DROP/CREATE dependencies:
-      1. Tables (00_extensions.sql enables citext, then 01-06 create the
+      1. Tables (00_extensions.sql enables citext and pg_trgm, then 01-06 create the
          forum tables in FK order, 07-08 create the standalone BBCode tag /
          smilie tables).
       1b. Upgrades - one guarded script per release (e.g. v1.1.0.sql), run

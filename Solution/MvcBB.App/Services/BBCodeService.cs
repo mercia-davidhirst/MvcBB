@@ -94,6 +94,25 @@ namespace MvcBB.App.Services
                 ?? Array.Empty<SmilieModel>();
         }
 
+        public async Task<SmiliePageResponse> GetSmiliesPageAsync(string? search, int page, int pageSize)
+        {
+            var token = GetCurrentUserToken();
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var url = $"api/bbcode/smilies/page?page={page}&pageSize={pageSize}";
+            if (!string.IsNullOrEmpty(search))
+            {
+                url += $"&search={Uri.EscapeDataString(search)}";
+            }
+
+            var response = await _httpClient.GetAsync(url);
+            response.EnsureSuccessOrSessionExpired();
+
+            var content = await response.Content.ReadAsStringAsync();
+            return JsonSerializer.Deserialize<SmiliePageResponse>(content, _jsonOptions)
+                ?? new SmiliePageResponse { Page = 1, PageSize = pageSize, TotalPages = 1 };
+        }
+
         public async Task<SmilieModel?> GetSmilieAsync(int id)
         {
             var response = await _httpClient.GetAsync($"api/bbcode/smilies/{id}");

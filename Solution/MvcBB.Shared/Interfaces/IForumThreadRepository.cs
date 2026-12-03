@@ -11,6 +11,12 @@ namespace MvcBB.Shared.Interfaces
         void Remove(ForumThread thread);
 
         /// <summary>
+        /// Adds one to the thread's ViewCount as a single atomic update, so
+        /// simultaneous views are all counted and no other column is rewritten.
+        /// </summary>
+        void IncrementViewCount(int id);
+
+        /// <summary>
         /// A single page of threads, already filtered to boards visible to the
         /// caller (and, when boardId is given, to just that one board - e.g. a
         /// board's own thread listing) and ordered (sticky first, then most
