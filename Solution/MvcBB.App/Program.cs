@@ -149,6 +149,7 @@ builder.Services.AddSingleton<OnlineVisitorTracker>();
 // Recent requests for the admin Traffic page - see TrafficLogMiddleware.
 builder.Services.Configure<TrafficLogOptions>(builder.Configuration.GetSection(TrafficLogOptions.SectionName));
 builder.Services.AddSingleton<TrafficLog>();
+builder.Services.AddSingleton<ClientIpResolver>();
 // robots.txt and the sitemaps - see SeoMiddleware.
 builder.Services.Configure<SeoOptions>(builder.Configuration.GetSection(SeoOptions.SectionName));
 builder.Services.AddSingleton<ISitemapSource, ApiSitemapSource>();
@@ -260,6 +261,8 @@ app.UseCors("DefaultPolicy");
 
 app.UseRouting();
 
+// Works out the visitor's IP address (Cloudflare-aware) for everything after it.
+app.UseMiddleware<ClientIpMiddleware>();
 app.UseAuthentication();
 // Ahead of authorization, so requests it turns away are logged too.
 app.UseMiddleware<TrafficLogMiddleware>();

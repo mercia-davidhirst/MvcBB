@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MvcBB.App.Exceptions;
 using MvcBB.App.Extensions;
+using MvcBB.App.Services;
 using MvcBB.App.Interfaces;
 using MvcBB.App.Models;
 using MvcBB.Shared.Models.Announcement;
@@ -24,6 +25,7 @@ namespace MvcBB.App.Controllers
         private readonly IAnnouncementService _announcementService;
         private readonly IUserService _userService;
         private readonly IAdminEmailService _adminEmailService;
+        private readonly ClientIpResolver _clientIp;
 
         public AdminController(
             IMvcBBCodeService bbCodeService,
@@ -34,7 +36,8 @@ namespace MvcBB.App.Controllers
             IWordFilterService wordFilterService,
             IAnnouncementService announcementService,
             IUserService userService,
-            IAdminEmailService adminEmailService)
+            IAdminEmailService adminEmailService,
+            ClientIpResolver clientIp)
         {
             _bbCodeService = bbCodeService;
             _settingsService = settingsService;
@@ -45,6 +48,7 @@ namespace MvcBB.App.Controllers
             _announcementService = announcementService;
             _userService = userService;
             _adminEmailService = adminEmailService;
+            _clientIp = clientIp;
         }
 
         public async Task<IActionResult> Dashboard()
@@ -735,6 +739,7 @@ namespace MvcBB.App.Controllers
                 }
 
                 await _settingsService.UpdateDisplaySettingsAsync(model);
+                _clientIp.Set(model.BehindCloudflare);
                 TempData["Success"] = "Settings saved successfully.";
             }
             catch (SessionExpiredException)
@@ -819,6 +824,7 @@ namespace MvcBB.App.Controllers
             MaxEmailsPerDay = settings.MaxEmailsPerDay,
             ShowWhosOnline = settings.ShowWhosOnline,
             OnlineWindowMinutes = settings.OnlineWindowMinutes,
+            BehindCloudflare = settings.BehindCloudflare,
             PasswordPolicy = passwordPolicy
         };
     }

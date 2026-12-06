@@ -44,7 +44,8 @@ namespace MvcBB.API.SQL
                 settings.MaxEmailsPerHour,
                 settings.MaxEmailsPerDay,
                 settings.ShowWhosOnline,
-                settings.OnlineWindowMinutes
+                settings.OnlineWindowMinutes,
+                settings.BehindCloudflare
             }, commandType: CommandType.StoredProcedure);
         }
     }

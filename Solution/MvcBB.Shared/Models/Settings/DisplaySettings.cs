@@ -114,5 +114,15 @@ namespace MvcBB.Shared.Models.Settings
         [Range(1, 60, ErrorMessage = "The online window must be between 1 and 60 minutes")]
         [Display(Name = "Online window (minutes)")]
         public int OnlineWindowMinutes { get; set; } = 15;
+
+        /// <summary>
+        /// Whether the site is served through Cloudflare's proxy. When true the
+        /// App reads each visitor's own IP address from the CF-Connecting-IP
+        /// header instead of the connection's address (which would be
+        /// Cloudflare's). Only turn it on if every request really does arrive
+        /// via Cloudflare. Added in v1.5.2.
+        /// </summary>
+        [Display(Name = "Site is behind Cloudflare")]
+        public bool BehindCloudflare { get; set; }
     }
 }

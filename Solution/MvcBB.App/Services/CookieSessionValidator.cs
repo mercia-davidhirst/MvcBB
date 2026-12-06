@@ -132,7 +132,7 @@ namespace MvcBB.App.Services
             var refresher = context.HttpContext.RequestServices.GetRequiredService<SessionRefresher>();
             var result = await refresher.RefreshAsync(
                 refreshToken,
-                context.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                context.HttpContext.GetClientIpString(),
                 // Not RequestAborted: the API spends the old token as soon as it
                 // gets it, so if the browser gives up part way we still need the
                 // new pair, to hand to its next request (see SessionRefresher).

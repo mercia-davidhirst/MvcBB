@@ -35,6 +35,9 @@ BEGIN
         -- online. Added in v1.4.1.
         ShowWhosOnline      BIT            NOT NULL CONSTRAINT DF_DisplaySettings_ShowWhosOnline DEFAULT (1),
         OnlineWindowMinutes INT            NOT NULL CONSTRAINT DF_DisplaySettings_OnlineWindowMinutes DEFAULT (15),
+        -- Whether the site is behind Cloudflare's proxy (visitor IPs are read
+        -- from CF-Connecting-IP). Added in v1.5.2.
+        BehindCloudflare    BIT            NOT NULL CONSTRAINT DF_DisplaySettings_BehindCloudflare DEFAULT (0),
         CONSTRAINT PK_DisplaySettings PRIMARY KEY CLUSTERED (Id)
     );
 END

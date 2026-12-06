@@ -15,11 +15,13 @@ namespace MvcBB.App.Controllers
     public class NotificationsController : Controller
     {
         private readonly INotificationsService _notifications;
+        private readonly IMvcBBCodeService _bbCodeService;
         private readonly ILogger<NotificationsController> _logger;
 
-        public NotificationsController(INotificationsService notifications, ILogger<NotificationsController> logger)
+        public NotificationsController(INotificationsService notifications, IMvcBBCodeService bbCodeService, ILogger<NotificationsController> logger)
         {
             _notifications = notifications;
+            _bbCodeService = bbCodeService;
             _logger = logger;
         }
 
@@ -27,7 +29,10 @@ namespace MvcBB.App.Controllers
         {
             try
             {
-                return View(await _notifications.GetPageAsync(Math.Max(1, page)));
+                var model = await _notifications.GetPageAsync(Math.Max(1, page));
+                // The excerpts are shown with their smilies as images.
+                ViewData["Smilies"] = await _bbCodeService.GetAvailableSmiliesAsync();
+                return View(model);
             }
             catch (SessionExpiredException)
             {

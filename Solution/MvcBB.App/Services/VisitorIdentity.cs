@@ -20,7 +20,7 @@ namespace MvcBB.App.Services
         public static VisitorIdentity From(HttpContext context)
         {
             var userAgent = context.Request.Headers.UserAgent.ToString();
-            var ip = context.Connection.RemoteIpAddress?.ToString();
+            var ip = context.GetClientIpString();
 
             var userId = context.User.Identity?.IsAuthenticated == true
                 ? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value

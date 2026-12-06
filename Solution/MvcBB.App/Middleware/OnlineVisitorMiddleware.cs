@@ -50,7 +50,7 @@ public class OnlineVisitorMiddleware
         var now = DateTime.UtcNow;
         var visitor = VisitorIdentity.From(context);
         var userAgent = context.Request.Headers.UserAgent.ToString();
-        var ip = context.Connection.RemoteIpAddress?.ToString();
+        var ip = context.GetClientIpString();
 
         switch (visitor.Kind)
         {

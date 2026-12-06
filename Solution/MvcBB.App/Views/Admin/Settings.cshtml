@@ -106,6 +106,14 @@
                 </div>
             </div>
 
+            <div class="mb-3">
+                <div class="form-check">
+                    <input asp-for="BehindCloudflare" class="form-check-input" />
+                    <label asp-for="BehindCloudflare" class="form-check-label"></label>
+                </div>
+                <small class="form-text text-muted">Turn on only if every visitor reaches the site through Cloudflare's proxy. The Traffic page, "Who's online" and sign-in records then use the visitor's real IP address from the <code>CF-Connecting-IP</code> header instead of Cloudflare's own (so blocking an address never blocks Cloudflare). If the header is missing or invalid the connection's address is used. Leave off if the site is not behind Cloudflare, as anyone could otherwise fake their address.</small>
+            </div>
+
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label asp-for="DateFormat" class="form-label"></label>

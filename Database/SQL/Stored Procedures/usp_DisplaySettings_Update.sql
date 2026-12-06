@@ -18,7 +18,8 @@ CREATE PROCEDURE dbo.usp_DisplaySettings_Update
     @MaxEmailsPerDay INT = 0,
     @PostsPerPage INT = 20,
     @ShowWhosOnline BIT = 1,
-    @OnlineWindowMinutes INT = 15
+    @OnlineWindowMinutes INT = 15,
+    @BehindCloudflare BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -38,7 +39,8 @@ BEGIN
         MaxEmailsPerHour = ISNULL(@MaxEmailsPerHour, 0),
         MaxEmailsPerDay = ISNULL(@MaxEmailsPerDay, 0),
         ShowWhosOnline = ISNULL(@ShowWhosOnline, 1),
-        OnlineWindowMinutes = ISNULL(@OnlineWindowMinutes, 15)
+        OnlineWindowMinutes = ISNULL(@OnlineWindowMinutes, 15),
+        BehindCloudflare = ISNULL(@BehindCloudflare, 0)
     WHERE Id = 1;
 END;
 GO

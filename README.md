@@ -300,6 +300,7 @@ can run any community.
   bytes (PNG/JPEG/GIF only) rather than the file name or content type, saved
   under a generated name, and only files the app itself created are ever
   deleted, so a crafted path can't reach anything outside the images folder.
+- **Behind Cloudflare**: an admin setting that makes the site read visitor IP addresses from `CF-Connecting-IP` (only while on; falls back to the connection address if the header is missing or invalid).
 - **Security headers**: Content-Security-Policy, X-Content-Type-Options,
   X-Frame-Options, Referrer-Policy and Permissions-Policy on the App
   (uploaded files included), and nosniff/no-framing headers on the API.
@@ -445,6 +446,36 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.5.2
+
+Improvements:
+
+- **Sites behind Cloudflare** can now say so on Admin > Settings ("Site is
+  behind Cloudflare"). When on, the visitor's own IP address is read from the
+  `CF-Connecting-IP` header instead of the connection's address, which behind
+  Cloudflare is always one of its proxies. The Traffic page, "Who's online",
+  sign-in and session records and Turnstile checks all use the one address, so
+  an address taken from them is the visitor's, not Cloudflare's. The header is
+  only trusted while the setting is on, and a missing, repeated or invalid
+  header falls back to the connection's address. The setting is off by
+  default, and with it off nothing changes. Only turn it on if every request
+  really arrives through Cloudflare. The App picks up a change within a minute
+  (immediately on the server where it is saved).
+
+Fixes:
+
+- **Notifications** now show smilies in the excerpt of the post or message as
+  images instead of their text codes (BBCode is still removed from the
+  excerpt, and a spoiler's text stays hidden).
+
+Upgrading from v1.5.1: run `install.ps1` for your database (or
+`Upgrades/v1.5.2.sql` followed by the recreated `usp_DisplaySettings_Get` and
+`usp_DisplaySettings_Update`, or `sp_display_settings_update` on PostgreSQL)
+before or together with deploying the new build of the App and API, which must
+be upgraded together. The upgrade adds one column, off by default; running it
+again is safe. No configuration changes. Mods don't need rebuilding; ModKit is
+unchanged at 1.3.0.
 
 ### v1.5.1
 

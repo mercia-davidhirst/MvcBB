@@ -56,7 +56,7 @@ public class TrafficLogMiddleware
         {
             var request = context.Request;
             var visitor = VisitorIdentity.From(context);
-            var address = context.Connection.RemoteIpAddress;
+            var address = context.GetClientIp();
             if (address is { IsIPv4MappedToIPv6: true })
             {
                 address = address.MapToIPv4();

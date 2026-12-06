@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS public.display_settings
     -- Added in v1.4.1.
     show_whos_online     BOOLEAN         NOT NULL DEFAULT TRUE,
     online_window_minutes INTEGER        NOT NULL DEFAULT 15,
+    -- Whether the site is behind Cloudflare's proxy (visitor IPs are read from
+    -- CF-Connecting-IP). Added in v1.5.2.
+    behind_cloudflare    BOOLEAN         NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
 

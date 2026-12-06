@@ -69,7 +69,7 @@ namespace MvcBB.App.Controllers
                 return View(request);
             }
 
-            request.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+            request.IpAddress = HttpContext.GetClientIpString();
 
             try
             {
@@ -198,7 +198,7 @@ namespace MvcBB.App.Controllers
                 return View(request);
             }
 
-            if (!await _turnstileService.ValidateAsync(turnstileToken, HttpContext.Connection.RemoteIpAddress?.ToString()))
+            if (!await _turnstileService.ValidateAsync(turnstileToken, HttpContext.GetClientIpString()))
             {
                 ModelState.AddModelError("", "CAPTCHA verification failed. Please try again.");
                 return View(request);

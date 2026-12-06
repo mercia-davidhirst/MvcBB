@@ -1,6 +1,9 @@
+@using MvcBB.Shared.Interfaces
 @model NotificationPage
+@inject IBBCodeService BBCodeService
 @{
     ViewData["Title"] = "Notifications";
+    var smilies = ViewData["Smilies"] as Dictionary<string, string>;
 
     static (string Icon, string Colour) IconFor(NotificationType type) => type switch
     {
@@ -72,7 +75,7 @@
                         </div>
                         @if (!string.IsNullOrEmpty(n.Excerpt))
                         {
-                            <div class="small text-muted text-truncate">@n.Excerpt</div>
+                            <div class="small text-muted text-truncate">@Html.Raw(BBCodeService.ParseBBCode(n.Excerpt, smilies))</div>
                         }
                     </div>
                     @if (!n.IsRead)
