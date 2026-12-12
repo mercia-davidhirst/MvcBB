@@ -54,6 +54,18 @@ public static class DateFormatHtmlHelperExtensions
     /// <summary>The current forum wall-clock time.</summary>
     public static Task<DateTime> ForumNowAsync(this IHtmlHelper html) => html.ToForumTimeAsync(DateTime.UtcNow);
 
+    /// <summary>
+    /// Whether the Search links should be shown to this visitor: always for a
+    /// signed-in member, and for a guest only while "Let guests use Search"
+    /// (Admin &gt; Settings) is on. Only hides links - the Search page and the API
+    /// enforce the setting themselves.
+    /// </summary>
+    public static async Task<bool> SearchAvailableAsync(this IHtmlHelper html)
+    {
+        var context = html.ViewContext.HttpContext;
+        return SearchAccess.IsAvailable(context.User.Identity?.IsAuthenticated == true, await context.GetDisplaySettingsForDatesAsync());
+    }
+
     /// <summary>The forum's time zone, for controllers converting admin-entered dates.</summary>
     public static async Task<TimeZoneInfo> GetForumTimeZoneAsync(this HttpContext context)
     {

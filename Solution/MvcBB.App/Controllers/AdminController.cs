@@ -825,6 +825,7 @@ namespace MvcBB.App.Controllers
             ShowWhosOnline = settings.ShowWhosOnline,
             OnlineWindowMinutes = settings.OnlineWindowMinutes,
             BehindCloudflare = settings.BehindCloudflare,
+            GuestSearchEnabled = settings.GuestSearchEnabled,
             PasswordPolicy = passwordPolicy
         };
     }

@@ -35,6 +35,7 @@ namespace MvcBB.API.InMemory
         public List<SmilieModel> Smilies { get; } = new();
         public List<PasswordResetToken> PasswordResetTokens { get; } = new();
         public List<RefreshToken> RefreshTokens { get; } = new();
+        public List<MvcBB.Shared.Models.Logging.AppLogEntry> AppLogs { get; } = new();
         public List<RankModel> Ranks { get; } = new();
         public List<WordFilterModel> WordFilters { get; } = new();
         public List<ThreadSubscriptionModel> ThreadSubscriptions { get; } = new();

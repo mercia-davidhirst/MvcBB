@@ -269,6 +269,11 @@
                                             </a>
                                         </li>
                                         <li>
+                                            <a class="dropdown-item" asp-controller="Logs" asp-action="Index">
+                                                <i class="bi bi-journal-text me-2"></i>Logs
+                                            </a>
+                                        </li>
+                                        <li>
                                             <a class="dropdown-item" asp-controller="Traffic" asp-action="Index">
                                                 <i class="bi bi-activity me-2"></i>Traffic
                                             </a>
@@ -311,6 +316,8 @@
                             }
                         }
                     </ul>
+                    @if (await Html.SearchAvailableAsync())
+                    {
                     <form class="d-flex me-3" asp-controller="Search" asp-action="Index" method="get">
                         <div class="input-group">
                             <input class="form-control" type="search" name="q" placeholder="Search..." aria-label="Search">
@@ -319,6 +326,7 @@
                             </button>
                         </div>
                     </form>
+                    }
                     <ul class="navbar-nav">
                         @if (User.Identity?.IsAuthenticated == true)
                         {

@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using MvcBB.API.Controllers;
+using MvcBB.API.InMemory;
 using MvcBB.API.Services;
 using MvcBB.App.Services;
 using MvcBB.Shared.Interfaces;
@@ -131,7 +132,7 @@ public class SearchHardeningTests
         var threads = RepositoryProxy<IForumThreadRepository>.Create(calls, throwTimeout, 0);
         var posts = RepositoryProxy<IPostRepository>.Create(calls, throwTimeout, 0);
         var users = RepositoryProxy<IUserRepository>.Create(calls, throwTimeout, userTotal);
-        var controller = new SearchController(threads, posts, users, new AllowAll(), limits)
+        var controller = new SearchController(threads, posts, users, new AllowAll(), limits, new DisplaySettingsService(new InMemoryDisplaySettingsRepository(new InMemoryStore())))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

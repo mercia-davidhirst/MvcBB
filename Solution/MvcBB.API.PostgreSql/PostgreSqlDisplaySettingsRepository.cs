@@ -29,7 +29,7 @@ namespace MvcBB.API.PostgreSql
         {
             using var connection = _connectionFactory.CreateConnection();
             connection.Execute(
-                "CALL public.sp_display_settings_update(@ThreadsPerPage, @SiteTitle, @WelcomeMessage, @SiteName, @LogoPath, @FooterDisclaimer, @RegistrationEnabled, @DateFormat, @TimeFormat, @TimeZoneId, @MaxEmailsPerHour, @MaxEmailsPerDay, @PostsPerPage, @ShowWhosOnline, @OnlineWindowMinutes, @BehindCloudflare)",
+                "CALL public.sp_display_settings_update(@ThreadsPerPage, @SiteTitle, @WelcomeMessage, @SiteName, @LogoPath, @FooterDisclaimer, @RegistrationEnabled, @DateFormat, @TimeFormat, @TimeZoneId, @MaxEmailsPerHour, @MaxEmailsPerDay, @PostsPerPage, @ShowWhosOnline, @OnlineWindowMinutes, @BehindCloudflare, @GuestSearchEnabled)",
                 new
                 {
                     settings.ThreadsPerPage,
@@ -47,7 +47,8 @@ namespace MvcBB.API.PostgreSql
                     settings.MaxEmailsPerDay,
                     settings.ShowWhosOnline,
                     settings.OnlineWindowMinutes,
-                    settings.BehindCloudflare
+                    settings.BehindCloudflare,
+                    settings.GuestSearchEnabled
                 });
         }
     }

@@ -168,7 +168,7 @@ can run any community.
 
 ### Site administration
 - Admin dashboard linking every management area: Announcements, BBCode,
-  Boards, Email Users, Moderation, Ranks, Redirects, Reports, Settings,
+  Boards, Email Users, Logs, Moderation, Ranks, Redirects, Reports, Settings,
   Smilies, Traffic, Users, Word Filter, plus Mods.
 - **Redirects**: send old addresses to their new pages, for links that
   outlive a move to MvcBB. Each rule maps a source (a path, with an optional
@@ -186,6 +186,23 @@ can run any community.
   kept in the database, held in the App's memory, and refreshed straight
   away when changed in Admin > Redirects (see `Redirects` under
   Configuration).
+- **Logs**: the warnings and errors the site reports (the App's own, including
+  startup warnings such as the cookie key folder not being writable), kept in
+  the database so an administrator can read them on Admin > Logs without
+  access to the server's console or files. Each entry has its time, level
+  (Warning, Error or Critical), the part of the code that reported it, the
+  message and any exception with its stack trace; the page filters by level,
+  pages through them newest first, and has a "Clear log" button. Warnings
+  logged before the API is up wait in the App and are sent as soon as it
+  answers. If the API or its database can't be reached for 5 minutes (or the
+  App stops with entries unsent) they are written to the Windows Event Log
+  (Application) on the server instead, so they still aren't lost. Entries
+  older than 30 days are removed daily (see `AppLog` under Configuration).
+  Only administrators can read or clear it.
+- **Search for guests**: Admin > Settings > "Let guests use Search" (on by
+  default). Turned off, visitors who aren't signed in lose the Search box and
+  links, are asked to sign in if they open the Search page, and the API
+  refuses their searches too; members search as usual.
 - **Traffic**: the recent page requests, each with its time, member, guest or
   bot classification (bots are recognised by their user agent), IP address,
   user agent, method and path, referrer, response status and time taken. A
@@ -405,6 +422,17 @@ direct database access and calls the API over HTTP. With the default
   id/secret, optional `Turnstile` keys, and `Navigation:MaxModLinks` (how
   many mod links the navbar shows before the rest go into a "More" menu,
   default 3).
+- `AppLog` (App) controls what is reported to Admin > Logs: `Enabled` (default
+  `true`), `MinimumLevel` (`Warning`, the default, `Error` or `Critical`),
+  `MaxQueued` (default 500; when the API has been unreachable long enough to
+  fill the queue the oldest entries are dropped), `SendEverySeconds` (default
+  10) and `HoldForMinutes` (default 5: how long an entry waits for the API and
+  its database before it is written to the Windows Event Log instead). The
+  API's own `AppLog:RetentionDays` (default 30, 1 to 3650) is how long entries
+  are kept. Messages and stack traces can contain paths and addresses, so
+  treat the log as private. Writing to the Event Log only works on Windows;
+  without permission to create the "MvcBB" event source it uses the
+  ".NET Runtime" one.
 - `Traffic` (App) controls the admin Traffic page's log: `Enabled` (default
   `true`), `MaxEntries` (default 5000, 100 to 20000) and `RetentionHours`
   (default 24, 1 to 168). The oldest requests are dropped once either limit
@@ -446,6 +474,49 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.6.0
+
+New:
+
+- **Admin > Logs** keeps the site's warnings and errors in the database, so an
+  administrator can read them without access to the server's console or
+  files. The App reports every warning, error and critical message it logs
+  (including the ones at startup, such as the warning that the cookie key
+  folder `App_Data/DataProtection-Keys` isn't writable) to the API, which
+  stores them in a new `AppLogs` table (`app_logs` on PostgreSQL). Entries
+  logged before the API is up wait in the App and go as soon as it answers.
+  If the API, or the database behind it, hasn't taken an entry after 5
+  minutes, or the App stops with entries unsent, the App writes them to the
+  Windows Event Log (Application) instead. The page filters by level, shows
+  the newest first with exceptions expandable, and has a Clear log button. It
+  is on the Admin Dashboard, the navbar's Admin menu and the admin sidebar.
+  The API removes entries older than 30 days each day. New settings: `AppLog`
+  in the App's appsettings.json (`Enabled`, `MinimumLevel`, `MaxQueued`,
+  `SendEverySeconds`, `HoldForMinutes`) and `AppLog:RetentionDays` in the
+  API's.
+- **Let guests use Search** on Admin > Settings (on by default, so nothing
+  changes until you turn it off). Off, visitors who aren't signed in no longer
+  see the Search box or links, are asked to sign in if they open the Search
+  page, and the API refuses their searches as well (so it can't be reached
+  around the App). Signed-in members can always search.
+
+Fixes:
+
+- **Search now knows who is signed in.** The App's search request didn't carry
+  the member's own sign-in to the API, so the API treated every search as a
+  guest's: members' searches left out private boards. They are now searched
+  for signed-in members (and still not for guests).
+
+Upgrading from v1.5.2: run `install.ps1` for your database (or
+`Upgrades/v1.6.0.sql` followed by the recreated `usp_AppLog_*` and
+`usp_DisplaySettings_Get`/`usp_DisplaySettings_Update` procedures, or the
+`fn_app_log_*` and `sp_app_log_*` functions and `sp_display_settings_update`
+on PostgreSQL) before or together with deploying the new build of the App and
+API, which must be upgraded together. The upgrade adds one table and one
+column, and running it again is safe. No configuration changes are required:
+without the new `AppLog` sections the defaults above apply. Mods don't need
+rebuilding; ModKit is unchanged at 1.3.0.
 
 ### v1.5.2
 

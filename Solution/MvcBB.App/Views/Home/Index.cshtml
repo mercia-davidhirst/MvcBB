@@ -53,9 +53,12 @@
                         <a asp-controller="Team" asp-action="Index" class="list-group-item list-group-item-action">
                             <i class="bi bi-shield-check me-2"></i> Team
                         </a>
+                        @if (await Html.SearchAvailableAsync())
+                        {
                         <a asp-controller="Search" asp-action="Index" class="list-group-item list-group-item-action">
                             <i class="bi bi-search me-2"></i> Search
                         </a>
+                        }
                         @* The same links enabled mods add to the navbar (IAppMod.GetNavItems), all of them. *@
                         @foreach (var navItem in modNavItems)
                         {

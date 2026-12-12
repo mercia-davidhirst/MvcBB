@@ -64,6 +64,8 @@
                                             </span>
                                         </div>
                                         <div class="btn-group">
+                                            @if (await Html.SearchAvailableAsync())
+                                            {
                                             <a asp-controller="Search" asp-action="Index" 
                                                asp-route-q="@user.Username"
                                                asp-route-type="threads"
@@ -78,6 +80,7 @@
                                                title="View posts by @user.Username">
                                                 <i class="bi bi-chat-right"></i>
                                             </a>
+                                            }
                                         </div>
                                     </div>
                                 </div>

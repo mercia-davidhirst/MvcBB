@@ -25,19 +25,22 @@ namespace MvcBB.API.Controllers
         private readonly IUserRepository _userRepository;
         private readonly MvcBB.API.Services.IContentVisibilityService _visibility;
         private readonly SearchLimits _limits;
+        private readonly MvcBB.API.Services.IDisplaySettingsService _displaySettings;
 
         public SearchController(
             IForumThreadRepository threadRepository,
             IPostRepository postRepository,
             IUserRepository userRepository,
             MvcBB.API.Services.IContentVisibilityService visibility,
-            SearchLimits limits)
+            SearchLimits limits,
+            MvcBB.API.Services.IDisplaySettingsService displaySettings)
         {
             _threadRepository = threadRepository;
             _postRepository = postRepository;
             _userRepository = userRepository;
             _visibility = visibility;
             _limits = limits;
+            _displaySettings = displaySettings;
         }
 
         [AllowAnonymous]
@@ -49,8 +52,17 @@ namespace MvcBB.API.Controllers
                 return BadRequest(ModelState);
             }
 
-            var query = request.Query.Trim();
+            // "Let guests use Search" (Admin > Settings): when off, only signed-in members
+            // may search. The App's shared service token stands in for a guest, so it
+            // doesn't count as signed in here.
             var isAuthenticated = User.Identity?.IsAuthenticated == true;
+            if (!(isAuthenticated && !User.IsInRole(MvcBB.API.Filters.ServiceTokenReadOnlyFilter.ServiceRole))
+                && !_displaySettings.GetDisplaySettings().GuestSearchEnabled)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Search is only available to signed-in members." });
+            }
+
+            var query = request.Query.Trim();
             var page = Math.Max(1, request.Page);
             var pageSize = Math.Max(1, request.PageSize);
             var skip = (page - 1) * pageSize;

@@ -46,6 +46,7 @@ namespace MvcBB.API.PostgreSql
             services.AddScoped<ISmilieRepository, PostgreSqlSmilieRepository>();
             services.AddScoped<IPasswordResetTokenRepository, PostgreSqlPasswordResetTokenRepository>();
             services.AddScoped<IRefreshTokenRepository, PostgreSqlRefreshTokenRepository>();
+            services.AddScoped<IAppLogRepository, PostgreSqlAppLogRepository>();
             services.AddScoped<IAnnouncementRepository, PostgreSqlAnnouncementRepository>();
             services.AddScoped<IRedirectRuleRepository, PostgreSqlRedirectRuleRepository>();
             services.AddScoped<IDisplaySettingsRepository, PostgreSqlDisplaySettingsRepository>();

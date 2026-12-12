@@ -124,5 +124,13 @@ namespace MvcBB.Shared.Models.Settings
         /// </summary>
         [Display(Name = "Site is behind Cloudflare")]
         public bool BehindCloudflare { get; set; }
+
+        /// <summary>
+        /// Whether visitors who are not signed in may use Search. When false the
+        /// Search page and API refuse guests and the Search links are hidden from
+        /// them; members are not affected. On by default. Added in v1.6.0.
+        /// </summary>
+        [Display(Name = "Let guests use Search")]
+        public bool GuestSearchEnabled { get; set; } = true;
     }
 }

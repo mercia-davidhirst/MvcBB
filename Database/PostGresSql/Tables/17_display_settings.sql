@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS public.display_settings
     -- Whether the site is behind Cloudflare's proxy (visitor IPs are read from
     -- CF-Connecting-IP). Added in v1.5.2.
     behind_cloudflare    BOOLEAN         NOT NULL DEFAULT FALSE,
+    -- Whether visitors who are not signed in may use Search. Added in v1.6.0.
+    guest_search_enabled BOOLEAN         NOT NULL DEFAULT TRUE,
     PRIMARY KEY (id)
 );
 

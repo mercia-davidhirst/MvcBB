@@ -5,6 +5,7 @@ using MvcBB.App.Extensions;
 using MvcBB.App.Filters;
 using MvcBB.App.Interfaces;
 using MvcBB.App.Services;
+using MvcBB.App.Services.Logging;
 using MvcBB.App.Middleware;
 using MvcBB.App.Mods;
 using MvcBB.ModKit;
@@ -34,6 +35,24 @@ var mvcBuilder = builder.Services.AddControllersWithViews(options =>
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
+
+// Warnings and errors the App logs (including the ones at startup, such as the
+// cookie key folder not being writable) are also reported to the API, to be kept
+// in the database and read on Admin > Logs - no console or file access needed.
+// They wait in a queue until the API answers; ones it can't take (API or database
+// down) go to the Windows Event Log instead. See Services/Logging/AppLogFlusher.cs.
+var appLogOptions = builder.Configuration.GetSection(AppLogOptions.SectionName).Get<AppLogOptions>() ?? new AppLogOptions();
+builder.Services.Configure<AppLogOptions>(builder.Configuration.GetSection(AppLogOptions.SectionName));
+if (appLogOptions.Enabled)
+{
+    var appLogQueue = new AppLogQueue(appLogOptions.EffectiveMaxQueued);
+    builder.Services.AddSingleton(appLogQueue);
+    builder.Logging.AddProvider(new DatabaseLoggerProvider(appLogQueue, appLogOptions, TimeProvider.System));
+    builder.Services.AddSingleton<IEventLogWriter, WindowsEventLogWriter>();
+    builder.Services.AddSingleton<IAppLogSender, ApiAppLogSender>();
+    builder.Services.AddHostedService<AppLogFlusher>();
+}
+builder.Services.AddScoped<IAppLogService, AppLogService>();
 
 // Keep the cookie encryption keys across restarts, or every restart signs
 // everyone out - see Extensions/DataProtectionExtensions.cs.

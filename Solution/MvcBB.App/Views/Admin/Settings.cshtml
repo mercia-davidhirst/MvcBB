@@ -89,6 +89,14 @@
                 <small class="form-text text-muted">When off, the public registration page is disabled - new accounts can only be created by an admin (Users &gt; Create User).</small>
             </div>
 
+            <div class="mb-3">
+                <div class="form-check">
+                    <input asp-for="GuestSearchEnabled" class="form-check-input" />
+                    <label asp-for="GuestSearchEnabled" class="form-check-label"></label>
+                </div>
+                <small class="form-text text-muted">When off, visitors who are not signed in cannot use Search: the Search box and links are hidden from them, and the Search page and the API refuse them (they are asked to sign in). Signed-in members can always search.</small>
+            </div>
+
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <div class="form-check mt-md-4">

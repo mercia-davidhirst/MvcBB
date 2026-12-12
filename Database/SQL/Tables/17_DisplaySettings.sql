@@ -38,6 +38,9 @@ BEGIN
         -- Whether the site is behind Cloudflare's proxy (visitor IPs are read
         -- from CF-Connecting-IP). Added in v1.5.2.
         BehindCloudflare    BIT            NOT NULL CONSTRAINT DF_DisplaySettings_BehindCloudflare DEFAULT (0),
+        -- Whether visitors who are not signed in may use Search (on by default).
+        -- Added in v1.6.0.
+        GuestSearchEnabled  BIT            NOT NULL CONSTRAINT DF_DisplaySettings_GuestSearchEnabled DEFAULT (1),
         CONSTRAINT PK_DisplaySettings PRIMARY KEY CLUSTERED (Id)
     );
 END

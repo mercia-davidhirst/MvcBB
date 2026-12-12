@@ -123,6 +123,8 @@ builder.Services.AddHostedService<MvcBB.API.Services.NotificationPruner>();
 // the daily clean-up of expired and spent ones.
 builder.Services.AddScoped<MvcBB.API.Services.RefreshTokenService>();
 builder.Services.AddHostedService<MvcBB.API.Services.RefreshTokenPruner>();
+// Warnings and errors the App reports (Admin > Logs), and their daily clean-up.
+builder.Services.AddHostedService<MvcBB.API.Services.AppLogPruner>();
 
 // Configure JWT Authentication - issuing and validating both go through
 // JwtTokenService (issuer/audience checks, UTF-8 key, separate user and

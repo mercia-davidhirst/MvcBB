@@ -7,6 +7,7 @@ DROP PROCEDURE IF EXISTS public.sp_display_settings_update(integer, varchar, var
 DROP PROCEDURE IF EXISTS public.sp_display_settings_update(integer, varchar, varchar, varchar, varchar, varchar, boolean, varchar, varchar, varchar, integer, integer, integer);
 DROP PROCEDURE IF EXISTS public.sp_display_settings_update(integer, varchar, varchar, varchar, varchar, varchar, boolean, varchar, varchar, varchar, integer, integer, integer, boolean, integer);
 DROP PROCEDURE IF EXISTS public.sp_display_settings_update(integer, varchar, varchar, varchar, varchar, varchar, boolean, varchar, varchar, varchar, integer, integer, integer, boolean, integer, boolean);
+DROP PROCEDURE IF EXISTS public.sp_display_settings_update(integer, varchar, varchar, varchar, varchar, varchar, boolean, varchar, varchar, varchar, integer, integer, integer, boolean, integer, boolean, boolean);
 
 CREATE PROCEDURE public.sp_display_settings_update(
     p_threads_per_page INTEGER,
@@ -24,7 +25,8 @@ CREATE PROCEDURE public.sp_display_settings_update(
     p_posts_per_page INTEGER DEFAULT 20,
     p_show_whos_online BOOLEAN DEFAULT TRUE,
     p_online_window_minutes INTEGER DEFAULT 15,
-    p_behind_cloudflare BOOLEAN DEFAULT FALSE
+    p_behind_cloudflare BOOLEAN DEFAULT FALSE,
+    p_guest_search_enabled BOOLEAN DEFAULT TRUE
 )
 LANGUAGE plpgsql
 AS $$
@@ -45,7 +47,8 @@ BEGIN
         max_emails_per_day = COALESCE(p_max_emails_per_day, 0),
         show_whos_online = COALESCE(p_show_whos_online, TRUE),
         online_window_minutes = COALESCE(p_online_window_minutes, 15),
-        behind_cloudflare = COALESCE(p_behind_cloudflare, FALSE)
+        behind_cloudflare = COALESCE(p_behind_cloudflare, FALSE),
+        guest_search_enabled = COALESCE(p_guest_search_enabled, TRUE)
     WHERE id = 1;
 END;
 $$;

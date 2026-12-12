@@ -9,16 +9,26 @@ namespace MvcBB.App.Controllers
     {
         private readonly ISearchService _searchService;
         private readonly IBoardService _boardService;
+        private readonly ISettingsService _settingsService;
 
-        public SearchController(ISearchService searchService, IBoardService boardService)
+        public SearchController(ISearchService searchService, IBoardService boardService, ISettingsService settingsService)
         {
             _searchService = searchService;
             _boardService = boardService;
+            _settingsService = settingsService;
         }
 
         public async Task<IActionResult> Index(string q, string type = null, int? boardId = null, int page = 1)
         {
             const int PageSize = 20;
+
+            // "Let guests use Search" (Admin > Settings). Checked first, so a guest gets
+            // nothing back from any search URL when it is off (the API refuses them too).
+            if (User.Identity?.IsAuthenticated != true && !await GuestsMaySearchAsync())
+            {
+                // Same as a page that needs an account: off to sign in, then back here.
+                return Challenge();
+            }
 
             if (string.IsNullOrWhiteSpace(q))
             {
@@ -69,5 +79,19 @@ namespace MvcBB.App.Controllers
                 });
             }
         }
+
+        private async Task<bool> GuestsMaySearchAsync()
+        {
+            try
+            {
+                return (await _settingsService.GetDisplaySettingsAsync()).GuestSearchEnabled;
+            }
+            catch
+            {
+                // Can't tell - the API makes the same check and has the final say.
+                return true;
+            }
+        }
+
     }
 } 
