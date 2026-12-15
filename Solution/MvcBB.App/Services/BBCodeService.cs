@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using MvcBB.App.Exceptions;
 using MvcBB.App.Extensions;
 using MvcBB.App.Interfaces;
@@ -17,13 +18,20 @@ namespace MvcBB.App.Services
     {
         private readonly HttpClient _httpClient;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly ILogger<BBCodeService>? _logger;
+
+        // The last smilies that loaded successfully. Every thread page needs
+        // them, so if the API is briefly unreachable the page can still show
+        // (the last known) smilies instead of failing outright.
+        private static Dictionary<string, string>? _lastGoodSmilies;
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNameCaseInsensitive = true
         };
 
-        public BBCodeService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor)
+        public BBCodeService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor, ILogger<BBCodeService>? logger = null)
         {
+            _logger = logger;
             _httpClient = httpClientFactory.CreateClient("MvcBBApi");
             _httpContextAccessor = httpContextAccessor;
         }
@@ -161,14 +169,27 @@ namespace MvcBB.App.Services
 
         public async Task<Dictionary<string, string>> GetAvailableSmiliesAsync()
         {
-            var smilies = await GetSmiliesAsync();
-            return smilies
-                .Where(s => s.IsActive)
-                .OrderBy(s => s.SortOrder)
-                .ToDictionary(
-                    s => s.Code,
-                    s => $"<img src=\"{System.Net.WebUtility.HtmlEncode(s.ImagePath)}\" alt=\"{System.Net.WebUtility.HtmlEncode(s.Description)}\" class=\"smilie\" />"
-                );
+            try
+            {
+                var smilies = await GetSmiliesAsync();
+                var available = smilies
+                    .Where(s => s.IsActive)
+                    .OrderBy(s => s.SortOrder)
+                    .ToDictionary(
+                        s => s.Code,
+                        s => $"<img src=\"{System.Net.WebUtility.HtmlEncode(s.ImagePath)}\" alt=\"{System.Net.WebUtility.HtmlEncode(s.Description)}\" class=\"smilie\" />"
+                    );
+                _lastGoodSmilies = available;
+                return available;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                // Smilies are decoration: a failed load must not take the whole
+                // page down. Fall back to the last good set (or none).
+                _logger?.LogWarning(ex, "Couldn't load the smilies from the API; using {Source}",
+                    _lastGoodSmilies == null ? "none" : "the last loaded set");
+                return _lastGoodSmilies ?? new Dictionary<string, string>();
+            }
         }
 
         // All BBCode/smilie management endpoints require a real Administrator - the

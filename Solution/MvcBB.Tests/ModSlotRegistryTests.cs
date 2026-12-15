@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MvcBB.App.Mods;
+using MvcBB.App.TagHelpers;
 using MvcBB.ModKit;
 
 namespace MvcBB.Tests;
@@ -53,6 +55,32 @@ public class ModSlotRegistryTests
         var registry = ModSlotRegistry.Build(new IAppMod[] { new LegacyTestMod() }, NullLogger.Instance);
 
         Assert.False(registry.HasAny);
+    }
+
+    [Theory]
+    [InlineData(5, LogLevel.Debug)]
+    [InlineData(80, LogLevel.Debug)]
+    [InlineData(300, LogLevel.Debug)]
+    [InlineData(301, LogLevel.Warning)]
+    [InlineData(2000, LogLevel.Warning)]
+    public void TimingLevel_OnlyCallsOverTheThresholdAreWarnings(long elapsedMs, LogLevel expected)
+    {
+        Assert.Equal(expected, ModSlotTagHelper.GetTimingLevel(elapsedMs, 300));
+    }
+
+    [Theory]
+    [InlineData(null, 300)]
+    [InlineData("750", 750)]
+    [InlineData("0", 300)]
+    [InlineData("-5", 300)]
+    public void SlowThreshold_DefaultsTo300_AndReadsTheSetting(string? configured, int expected)
+    {
+        var values = new Dictionary<string, string?>();
+        if (configured != null)
+            values["Mods:SlowSlotMilliseconds"] = configured;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+
+        Assert.Equal(expected, ModSlotTagHelper.ReadSlowMilliseconds(configuration));
     }
 }
 

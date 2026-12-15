@@ -117,7 +117,16 @@ builder.Services.AddHttpClient("MvcBBApi", client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
     client.DefaultRequestHeaders.Add("Accept", "application/json");
-});
+})
+// Connections are recycled regularly so the App never reuses one the API (or
+// IIS) has already closed, and a read that still hits a reset connection is
+// retried once (reads only - see TransientRetryHandler).
+.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+    PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30)
+})
+.AddHttpMessageHandler(() => new MvcBB.App.Services.TransientRetryHandler());
 
 // Configure CORS
 builder.Services.AddCors(options =>

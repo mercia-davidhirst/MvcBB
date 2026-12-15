@@ -376,6 +376,9 @@ direct database access and calls the API over HTTP. With the default
   `ApiClient` id/secret, `Cors:AllowedOrigins` (the App's URLs), and
   optional `Smtp` settings. `Smtp:FromEmail` is also the no-reply address
   admin emails are sent from.
+- `Mods:SlowSlotMilliseconds` (App, default 300): a mod's view slot
+  component that takes longer than this is logged as a warning (and so
+  appears in Admin > Logs); faster ones are logged at Debug level only.
 - `AdminEmail` (API): `BatchSize` (default 50) and `BatchDelaySeconds`
   (default 30) throttle admin emails, which go out in the background in
   batches with a pause between them. `AllowAdminFromAddress` (default
@@ -474,6 +477,38 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.6.1
+
+Fixes:
+
+- **Admin > Logs no longer fills up with mod slot timings.** A mod's view
+  slot component taking more than 50 ms was logged as a warning, which
+  v1.6.0's database log stored, so busy sites collected dozens of them an
+  hour. The threshold is now 300 ms and can be changed with
+  `Mods:SlowSlotMilliseconds` in the App's appsettings.json (milliseconds,
+  default 300; a missing or non-positive value means 300). Calls over it are
+  still logged as a warning naming the mod, slot and time; faster ones are
+  logged at Debug level, which the log page doesn't keep.
+- **A failed watcher notification no longer turns a reply into an error.**
+  After a reply is saved, each member watching the thread is sent a private
+  message and/or an email. If one of those failed (a bad address, an SMTP
+  connection or login problem, a sending limit), the whole request returned
+  "An internal server error occurred" even though the reply had already been
+  posted, so the poster saw an error and could post it again. Each watcher is
+  now notified on its own: a failure is logged as an error naming the member
+  and thread, and the reply and the other watchers are unaffected.
+- **A dropped connection to the API no longer breaks the thread page.** The
+  App loads the smilies on every thread page, and a reset connection
+  ("An existing connection was forcibly closed by the remote host") made the
+  whole page fail. The App now recycles its API connections regularly,
+  retries a read once if the connection is reset, and if the smilies still
+  can't be loaded it shows the last set it had (or none) and logs a warning
+  instead of an error page.
+
+Upgrading from v1.6.0: deploy the new builds of the App and the API (the
+watcher fix is in the API). No database changes and no configuration changes
+are required; mods don't need rebuilding, and ModKit is unchanged at 1.3.0.
 
 ### v1.6.0
 

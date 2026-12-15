@@ -44,6 +44,7 @@ namespace MvcBB.API.Services
         private readonly IModerationQueueRepository _moderationQueue;
         private readonly IEmailSender _emailSender;
         private readonly INotificationService _notifications;
+        private readonly ILogger<ForumPostingService>? _logger;
 
         public ForumPostingService(
             IForumThreadRepository threadRepository,
@@ -57,7 +58,8 @@ namespace MvcBB.API.Services
             IModerationSettingsRepository moderationSettings,
             IModerationQueueRepository moderationQueue,
             IEmailSender emailSender,
-            INotificationService notifications)
+            INotificationService notifications,
+            ILogger<ForumPostingService>? logger = null)
         {
             _threadRepository = threadRepository;
             _boardRepository = boardRepository;
@@ -71,6 +73,7 @@ namespace MvcBB.API.Services
             _moderationQueue = moderationQueue;
             _emailSender = emailSender;
             _notifications = notifications;
+            _logger = logger;
         }
 
         public bool ShouldHold(int userId, bool isStaff)
@@ -220,6 +223,11 @@ namespace MvcBB.API.Services
 
             foreach (var subscription in subscribers)
             {
+                // The reply is already saved by now, so one watcher's bad
+                // address, a full inbox or an SMTP hiccup must not turn the
+                // whole request into a 500 (and a duplicate post on retry).
+                try
+                {
                 if (subscription.NotifyViaMessage)
                 {
                     systemUserId ??= SystemUserProvider.GetOrCreateSystemUserId(_userRepository);
@@ -240,6 +248,11 @@ namespace MvcBB.API.Services
                     {
                         await _emailSender.SendAsync(new EmailMessage { To = recipient.Email, Subject = subject, Body = body, Kind = EmailKind.Notification });
                     }
+                }
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Couldn't notify watcher {UserId} of the new reply in thread {ThreadId}", subscription.UserId, thread.Id);
                 }
             }
         }

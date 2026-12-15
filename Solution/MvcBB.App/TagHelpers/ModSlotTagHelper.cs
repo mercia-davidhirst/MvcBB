@@ -23,7 +23,11 @@ namespace MvcBB.App.TagHelpers
     public class ModSlotTagHelper : TagHelper
     {
         private const string EnabledIdsItemKey = "MvcBB.ModSlots.EnabledModIds";
-        private const int DefaultSlowMilliseconds = 50;
+        /// <summary>
+        /// Default for <c>Mods:SlowSlotMilliseconds</c>. Calls under it are logged
+        /// at Debug (so never stored by Admin &gt; Logs); calls over it as a warning.
+        /// </summary>
+        public const int DefaultSlowMilliseconds = 300;
 
         private readonly ModSlotRegistry _registry;
         private readonly IViewComponentHelper _viewComponentHelper;
@@ -45,7 +49,7 @@ namespace MvcBB.App.TagHelpers
             _modsService = modsService;
             _logger = logger;
             _htmlEncoder = htmlEncoder;
-            _slowMilliseconds = configuration.GetValue("Mods:SlowSlotMilliseconds", DefaultSlowMilliseconds);
+            _slowMilliseconds = ReadSlowMilliseconds(configuration);
         }
 
         /// <summary>One of <see cref="CoreSlots"/>.</summary>
@@ -139,13 +143,31 @@ namespace MvcBB.App.TagHelpers
             finally
             {
                 stopwatch.Stop();
-                if (stopwatch.ElapsedMilliseconds > _slowMilliseconds)
+                var level = GetTimingLevel(stopwatch.ElapsedMilliseconds, _slowMilliseconds);
+                if (_logger.IsEnabled(level))
                 {
-                    _logger.LogWarning("Mod slots: {ViewComponent} from mod \"{ModId}\" took {ElapsedMs} ms in slot \"{Slot}\".",
+                    _logger.Log(level, "Mod slots: {ViewComponent} from mod \"{ModId}\" took {ElapsedMs} ms in slot \"{Slot}\".",
                         entry.ViewComponentType.Name, entry.ModId, stopwatch.ElapsedMilliseconds, Name);
                 }
             }
         }
+
+        /// <summary>
+        /// The slow-call threshold: <c>Mods:SlowSlotMilliseconds</c>, or the default
+        /// when it is missing, not a number, or not above zero.
+        /// </summary>
+        public static int ReadSlowMilliseconds(IConfiguration configuration)
+        {
+            var value = configuration.GetValue("Mods:SlowSlotMilliseconds", DefaultSlowMilliseconds);
+            return value > 0 ? value : DefaultSlowMilliseconds;
+        }
+
+        /// <summary>
+        /// Warning for a call over the threshold, Debug otherwise. Warnings are
+        /// stored by Admin &gt; Logs, so only genuinely slow calls should reach it.
+        /// </summary>
+        public static LogLevel GetTimingLevel(long elapsedMilliseconds, int slowMilliseconds)
+            => elapsedMilliseconds > slowMilliseconds ? LogLevel.Warning : LogLevel.Debug;
 
         /// <summary>
         /// The enabled mod set, read once per request (a thread page renders

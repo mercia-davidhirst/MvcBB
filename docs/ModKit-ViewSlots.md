@@ -263,9 +263,10 @@ A tag helper, registered in `_ViewImports.cshtml`:
      nothing for that contribution. Other mods in the same slot still
      render. Visitors never see a stack trace or a broken page because a mod
      failed.
-4. Time each invocation. Over a threshold (50 ms per call by default,
+4. Time each invocation. Over a threshold (300 ms per call by default,
    `Mods:SlowSlotMilliseconds` in MvcBB.App's configuration), log a warning
-   with the mod Id, so a slow mod is easy to identify.
+   with the mod Id, so a slow mod is easy to identify. Faster calls are
+   logged at Debug level only, so they don't reach Admin > Logs.
 5. If every contribution rendered nothing (empty output), write no wrapper
    at all, so empty slots don't leave stray margins.
 
