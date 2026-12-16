@@ -7,7 +7,6 @@ namespace MvcBB.Shared.Services
     /// avatars. The App deletes the file at a stored path when an image is
     /// replaced or removed, so a client-chosen value such as
     /// "/../appsettings.json" or "C:\..." must never be accepted or stored.
-    /// Mirrors the Gallery mod's GalleryImagePath.
     /// </summary>
     public static class ImagePaths
     {

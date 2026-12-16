@@ -24,7 +24,7 @@ namespace MvcBB.ModKit
             IconCssClass = iconCssClass;
         }
 
-        /// <summary>The link text, e.g. "Calendar".</summary>
+        /// <summary>The link text, e.g. "Settings".</summary>
         public string Text { get; }
 
         /// <summary>The mod controller's name, without the "Controller" suffix.</summary>
@@ -32,7 +32,7 @@ namespace MvcBB.ModKit
 
         public string Action { get; }
 
-        /// <summary>A Bootstrap Icons class, e.g. "bi-calendar-event".</summary>
+        /// <summary>A Bootstrap Icons class, e.g. "bi-gear".</summary>
         public string IconCssClass { get; }
 
         /// <summary>One line for the Dashboard card. Optional.</summary>

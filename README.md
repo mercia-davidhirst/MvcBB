@@ -270,8 +270,8 @@ can run any community.
   still renders under Quick Links.
 - **Alert slots** let a mod alert people the way core does for new PMs and
   open reports: an icon with a count badge in the navbar (`layout.navbar`)
-  and a toast that stacks with core's report toast (`layout.toasts`). The
-  Feature Board mod uses them to alert Administrators to new requests.
+  and a toast that stacks with core's report toast (`layout.toasts`). A
+  mod can use them to alert Administrators to new activity.
 - **Mod admin pages** (ModKit 1.3.0): an App-side mod lists its
   administration pages from `IAppMod.GetAdminItems()`, and core shows each
   one in all three admin entry points: a card on the Admin Dashboard, an item
@@ -279,7 +279,7 @@ can run any community.
   admin sidebar. Administrators only, enabled mods only. The page itself is
   an action on the mod's own controller, which must carry
   `[Authorize(Roles = "Administrator")]`, and can use core's `_AdminLayout`.
-  The Calendar mod uses it for its settings and categories.
+  Mods use it for their settings and categories.
 - A mod can embed static files (CSS, images) in its App-side DLL; they're
   served at `/_mods/{modId}/...` while the mod is enabled.
 
@@ -933,7 +933,7 @@ New features:
   profile: day and month, with the year optional for anyone who'd rather
   not show their age. It shows in the profile's details card. Clearing all
   three removes it. Anonymizing an account removes it too. Mods can read it
-  (the Calendar mod shows members' birthdays each year).
+  (a mod can show members' birthdays each year).
 - **Mod admin pages.** A mod can list its administration pages from
   `IAppMod.GetAdminItems()` (ModKit 1.3.0), and core shows each one as a card
   on the Admin Dashboard, under "Mods" in the navbar's Admin dropdown and

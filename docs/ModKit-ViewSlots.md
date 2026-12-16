@@ -104,7 +104,7 @@ public interface IAppMod
 ```
 
 The default body matters. Adding a plain interface member would make every
-existing mod DLL (Gallery 1.1.0 included) fail to load with a
+existing mod DLL (including those built against ModKit 1.1.0) fail to load with a
 `TypeLoadException`, because the compiled class doesn't implement it. With a
 default interface method, existing mods load unchanged and simply
 contribute nothing. This keeps the change additive, so the ModKit bump is
@@ -197,8 +197,7 @@ Keys the loader doesn't return are remembered as "no value" for the rest of
 the request, so a member with nothing to show isn't asked about again on
 every post. Overlapping first calls share one in-flight load. If a load
 throws, every `GetAsync` waiting on it throws too, so a mod's loader should
-catch and log its own failures and return an empty dictionary (the clans
-mod does), rather than have the tag helper log one error per post.
+catch and log its own failures and return an empty dictionary, rather than have the tag helper log one error per post.
 
 ## 4. Registration (MvcBB.App)
 
@@ -337,7 +336,7 @@ two calls do race (a `Lazy<Task>` per load is enough).
 ## 7. First slots to offer
 
 The proposal started with three; five were built, because the first real
-user (the clans mod) needed a home page widget and a way to load its
+user needed a home page widget and a way to load its
 stylesheet. Each slot documents how much room it has. A mod that ignores
 that will look broken, and that's on the mod.
 
@@ -362,8 +361,7 @@ section to the member's own Edit Profile form: that would mean a mod's form
 fields inside a core form (or a form nested next to it), which section 10
 rules out for now. A mod with per-member settings shows a link from
 `profile.sidebar` when `IsViewerOwnProfile` is true, pointing at its own
-`[Mod]` page with its own antiforgery-protected form. The clans mod does
-this.
+`[Mod]` page with its own antiforgery-protected form.
 
 ### 7.1 Portal home page slots
 
@@ -379,7 +377,7 @@ a wide centre column (Latest Discussions) and a narrow right column
 | `home.right` | Home page, right column, under Statistics and Newest Members | `PageSlotContext` | Block, narrow, like `home.left`. Each contribution renders its own card. |
 
 **`home.sidebar` is kept, unchanged.** It was the only home page slot in the
-first cut and the clans mod uses it, so it still renders exactly where it
+first cut and existing mods use it, so it still renders exactly where it
 always has: in the left column directly under Quick Links. `home.left`
 renders straight after it, so the left column reads Quick Links, then
 `home.sidebar` contributions, then `home.left` contributions. It's not an
@@ -419,8 +417,8 @@ nothing otherwise, and its count endpoint carries the same
 `[Authorize(Roles = ...)]`. Load the count once per page (both slots want
 it; `HttpContext.Items` works), and have the polling endpoint fail with an
 error status rather than a zero, so a hiccup isn't followed by a toast for
-requests that were already there. The Feature Board mod's new-request alert
-is the worked example.
+requests that were already there. A mod's new-request alert is the
+worked example.
 
 ## 8. When a mod is disabled, incompatible or missing
 
@@ -441,7 +439,7 @@ pages, nav links and slots for a mod always switch together.
 
 ## 9. Worked example: a badges mod
 
-Built the same way as MvcBB.Gallery: its own solution, two projects, both
+Built as a separate mod: its own solution, two projects, both
 referencing only ModKit and Shared.
 
 **Badges.Api** (`IApiMod`, Id `"badges"`)
@@ -487,11 +485,11 @@ On a 300-post thread by 12 different people, this is one call to
 `api/badges/users` with 12 ids, then 299 in-memory lookups.
 
 An admin page for awarding badges is an ordinary `[Mod("badges")]`
-controller with a nav link, exactly as Gallery does it today.
+controller with a nav link, as any mod does.
 
-Gallery could also adopt slots as a second reference, for example a
-"Recent uploads" card in `profile.sidebar`, but nothing in Gallery needs to
-change for this design.
+An existing mod could also adopt slots, for example a
+"Recent uploads" card in `profile.sidebar`, but nothing in an existing mod
+needs to change for this design.
 
 ## 10. Security
 
@@ -510,20 +508,19 @@ easy.
   see. Core should not render post slots for posts it hides from the viewer.
 - **Mod APIs must check for themselves.** A mod's bulk endpoint receives
   ids from the App, but anyone can call the API directly with any ids. If a
-  mod's data isn't public, it must enforce access in its API, as Gallery
-  does. Keying lookups by user rather than by post avoids most board-
+  mod's data isn't public, it must enforce access in its API. Keying lookups by user rather than by post avoids most board-
   visibility questions.
 - **Anonymous viewers.** Thread and profile pages can be seen by guests, who
-  have no `api_token` claim. Gallery's pattern (throw if no token) would
+  have no `api_token` claim. A pattern that throws when there's no token would
   fail on every guest page view. A slot view component must handle "no
   token": either call an anonymous read endpoint, or render nothing for
   guests. The badges example uses an anonymous read endpoint. Every context
   carries `ViewerUserId` (null for guests), so a mod can also choose to show
-  nothing to guests; the clans mod does that by default, with a setting to
-  show clans to guests too.
+  nothing to guests; a mod can do that by default, with a setting to
+  show its content to guests too.
 - **Output encoding.** View component output goes through Razor, so it's
   encoded by default. Mods must not `Html.Raw` user-supplied text. For
-  BBCode, use core's `IBBCodeService`, which encodes first, as Gallery does.
+  BBCode, use core's `IBBCodeService`, which encodes first.
 - **No forms in display slots.** All the slots are display-only. If
   a mod needs an action (e.g. "award badge" from a profile), it should link
   to its own `[Mod]` controller page, which carries its own `[Authorize]`
@@ -567,14 +564,14 @@ MvcBB.App:
   `layout.navbar` and `layout.toasts`
 - `README.md`: Mods section mentions slots and mod static files
 
-MvcBB.Gallery: no changes. Builds and runs unchanged against ModKit 1.1.0.
+Existing mods: no changes. They build and run unchanged against ModKit 1.1.0.
 
-The first mod using slots is MvcBB.Clans (its own solution), which uses
+The first mod using slots (its own solution) uses
 `post.author`, `profile.sidebar`, `home.sidebar` and `layout.head`, the
 batching helper, and the `/_mods/{modId}/` static file route for its CSS.
 
 Checked by hand against the in-memory provider: with no slot-using mods the
-pages render no slot markup; with the clans mod enabled, a thread page makes
+pages render no slot markup; with a slot-using mod enabled, a thread page makes
 one membership lookup for all its authors; disabling the mod removes its
 slot output, stylesheet, pages and icons immediately on the instance where
 it was disabled; guests see nothing from it unless the mod allows them.
@@ -601,15 +598,14 @@ called from `Program.cs` straight after `app.UseStaticFiles()`.
 - **Disabled mods' files 404**, using the same cached enabled set as the
   mod's pages and nav links. If the API can't be reached, the files are
   treated as disabled and a warning is logged.
-- **No manifest, no route.** A mod that ships no static files (Gallery
-  today) is skipped silently.
+- **No manifest, no route.** A mod that ships no static files is skipped silently.
 - Mods whose Id isn't URL-safe (`A-Z a-z 0-9 _ -`) or duplicates another
   mod's Id are skipped with a warning.
 - Files go through the same pipeline position as core's own static files,
   so they get the security headers (`nosniff`, CSP) and skip auth and
   routing. They're public: don't embed anything that should be login-only.
-  Login-only files should come from a `[Mod]` controller, as Gallery's
-  images do.
+  Login-only files should come from a `[Mod]` controller, as a mod's
+  image downloads do.
 
 **What a mod writer does.** In the mod's App-side `.csproj`:
 

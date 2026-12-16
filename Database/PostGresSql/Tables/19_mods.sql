@@ -5,7 +5,7 @@
              assemblies (see MvcBB.ModKit) and their admin-controlled
              enabled/disabled state.
     Notes:
-      - id is the mod's own stable key (e.g. "gallery"), not a generated
+      - id is the mod's own stable key (e.g. "my-mod"), not a generated
         identity column - it's declared by the mod itself and must match
         between its API-side (IApiMod) and App-side (IAppMod) assemblies.
       - is_enabled defaults to FALSE and is only ever flipped by an admin via

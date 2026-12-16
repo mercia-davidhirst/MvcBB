@@ -6,7 +6,7 @@ namespace MvcBB.Shared.Services
     /// A member's birthday as they gave it on their profile: day and month
     /// together, the year optional (some members don't want their age shown).
     /// The one place that checks and describes them, for the API, the profile
-    /// page and mods (the Calendar shows them each year).
+    /// page and mods (a calendar can show them each year).
     /// </summary>
     public static class Birthday
     {

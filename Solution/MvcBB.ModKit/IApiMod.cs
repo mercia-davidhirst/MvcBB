@@ -12,7 +12,7 @@ namespace MvcBB.ModKit
     /// </summary>
     public interface IApiMod
     {
-        /// <summary>Stable key identifying this mod, e.g. "gallery". Never changes across versions - this is the join key between a mod's API-side and App-side assemblies, and the primary key in the Mods registry table.</summary>
+        /// <summary>Stable key identifying this mod, e.g. "my-mod". Never changes across versions - this is the join key between a mod's API-side and App-side assemblies, and the primary key in the Mods registry table.</summary>
         string Id { get; }
 
         string Name { get; }
