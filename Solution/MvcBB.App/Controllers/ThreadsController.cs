@@ -69,6 +69,14 @@ namespace MvcBB.App.Controllers
                     .ToList();
                 return View(thread);
             }
+            catch (NotFoundException)
+            {
+                // A deleted, merged or never-existing thread (often an old link
+                // or a crawler): a real 404, and not worth an error log entry.
+                _logger.LogInformation("Thread {ThreadId} was requested but doesn't exist or isn't visible", id);
+                Response.StatusCode = StatusCodes.Status404NotFound;
+                return View("NotFound");
+            }
             catch (ServiceException ex)
             {
                 _logger.LogError(ex, "Failed to load thread details for thread {ThreadId}", id);

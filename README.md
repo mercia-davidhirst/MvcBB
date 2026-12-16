@@ -478,6 +478,23 @@ public.
 
 ## Release history
 
+### v1.6.2
+
+Fixes:
+
+- **A thread that doesn't exist now gets a proper "not found" page.** Opening
+  a discussion that was deleted, merged or never existed (an old link, or a
+  search-engine crawler) used to log an error with a stack trace on every
+  request and bounce the visitor to the forum index with a generic "failed to
+  load" message. It now answers HTTP 404 with a "Discussion not found" page,
+  which also tells crawlers to drop the address, and logs a single
+  Information-level line that Admin > Logs doesn't keep. Other failures
+  loading a thread are still logged as errors.
+
+Upgrading from v1.6.1: deploy the new App build. No database, configuration
+or API changes are required (the API's version number only moves to keep the
+two in step); mods don't need rebuilding, and ModKit is unchanged at 1.3.0.
+
 ### v1.6.1
 
 Fixes:

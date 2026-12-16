@@ -65,7 +65,8 @@ namespace MvcBB.App.Services
         }
 
         /// <summary>
-        /// Gets a specific thread by ID
+        /// Gets a specific thread by ID. Throws <see cref="NotFoundException"/>
+        /// when the thread doesn't exist or isn't visible to the caller.
         /// </summary>
         public async Task<ThreadResponse> GetThreadAsync(int id)
         {
@@ -73,6 +74,10 @@ namespace MvcBB.App.Services
             {
                 AttachCurrentUserTokenIfPresent();
                 var response = await _httpClient.GetAsync($"api/threads/{id}");
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    throw new NotFoundException($"Thread {id} not found");
+                }
                 response.EnsureSuccessOrSessionExpired();
                 
                 var content = await response.Content.ReadAsStringAsync();
