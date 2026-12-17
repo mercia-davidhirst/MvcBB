@@ -350,6 +350,35 @@ can run any community.
 - Real email delivery via SMTP once `Smtp:Host` is set; until then emails
   are written to the log instead.
 
+### Connecting to the API over loopback
+
+If the App and the API run on the same server but the App reaches the API
+through its public HTTPS address (for example behind a CDN proxy), every call
+pays for the round trip out and back. Set `Api:UseLoopback` to `true` in the
+App's configuration (default `false`) to keep the `Api:BaseUrl` URL unchanged
+but open the TCP connection to this machine instead. `Api:LoopbackAddress`
+(default `127.0.0.1`) can name a different local or private IP.
+
+Only the socket is redirected: the Host header, SNI and certificate validation
+still use the `Api:BaseUrl` host name, so the API's certificate must be valid
+for it, and the URL's port (443 by default) is used. If the local connect
+fails a warning is logged and the App falls back to a normal connection.
+Mods that call the API can use the same `LoopbackConnector` helper
+(`MvcBB.Shared.Services`) and settings.
+
+Server requirements: the API's HTTPS binding must accept connections on that
+address. In IIS, a binding on "All Unassigned" `*:443` with the site's host
+name and certificate covers 127.0.0.1; a binding to one specific IP does not
+(set `Api:LoopbackAddress` to that IP). Host-name (SNI) bindings work as
+normal. A hosts-file entry mapping the host name to 127.0.0.1 is a no-code
+alternative but affects everything on the machine. A local connection rarely
+needs a firewall rule.
+
+To verify, set the log level of `MvcBB.ApiLoopback` to Debug and look for
+"Connection to ... used local endpoint 127.0.0.1:443" (a warning means it fell
+back), or compare `curl -w "%{time_total}\n" -o NUL https://api-host/` with
+the same plus `--resolve api-host:443:127.0.0.1`.
+
 ## Projects
 
 | Project | Purpose |
@@ -421,10 +450,12 @@ direct database access and calls the API over HTTP. With the default
   `Jwt:RefreshTokenExpirationDays` (API, default 30, 1 to 365) how long a
   remembered device stays signed in without a visit. Each visit after the
   access token runs out renews it for that long again.
-- `MvcBB.App/appsettings.json`: `Api:BaseUrl`, the matching `Api` client
+- `MvcBB.App/appsettings.json`: `Api:BaseUrl`, the optional `Api:UseLoopback` and `Api:LoopbackAddress`, the matching `Api` client
   id/secret, optional `Turnstile` keys, and `Navigation:MaxModLinks` (how
   many mod links the navbar shows before the rest go into a "More" menu,
   default 3).
+- `Api:UseLoopback` (App, default `false`) and `Api:LoopbackAddress`
+  (default `127.0.0.1`): see "Connecting to the API over loopback" below.
 - `AppLog` (App) controls what is reported to Admin > Logs: `Enabled` (default
   `true`), `MinimumLevel` (`Warning`, the default, `Error` or `Critical`),
   `MaxQueued` (default 500; when the API has been unreachable long enough to
@@ -477,6 +508,32 @@ Change the placeholder JWT key and client secret before deploying anywhere
 public.
 
 ## Release history
+
+### v1.6.3
+
+Changes:
+
+- **Optional loopback connection to the API.** When the App and the API run on
+  the same server but the App reaches the API through its public address (for
+  example behind a CDN proxy), every call pays for the round trip out and
+  back, often 100 ms or more. Set `Api:UseLoopback` to `true` in the App's
+  configuration (default `false`, so nothing changes unless you turn it on) to
+  open the TCP connection to this machine instead; `Api:LoopbackAddress`
+  (default `127.0.0.1`) can name a different local IP. The URL, Host header,
+  SNI and certificate validation are unchanged, and if the local connect
+  fails a warning is logged and a normal connection is made. Mods that call
+  the API can use the same `LoopbackConnector` helper (`MvcBB.Shared.Services`)
+  and settings. See "Connecting to the API over loopback" above for the IIS
+  binding requirements and how to verify.
+
+Upgrading from v1.6.2: deploy the new API and App builds (including
+`MvcBB.Shared.dll` and `MvcBB.ModKit.dll`). No database changes are required. Mods keep working with the loopback setting off, and
+a mod can now declare the minimum MvcBB version it needs
+(`IApiMod.MinAppVersion`, optional, ModKit 1.4.0); upgrade core first for
+mods that do. The API marks a mod Incompatible if either its ModKit range
+(`MinCoreVersion`/`MaxCoreVersion`, compared with the ModKit version) or its
+`MinAppVersion` (compared with MvcBB.API's version) isn't met, and logs which
+one failed. ModKit moves to 1.4.0 (additive; existing mods load unchanged).
 
 ### v1.6.2
 

@@ -67,5 +67,25 @@ namespace MvcBB.ModKit
 
             return true;
         }
+
+        /// <summary>
+        /// Why a mod can't run here, or null when it can. A mod must satisfy both: the
+        /// ModKit contract range (MinCoreVersion/MaxCoreVersion, compared with
+        /// <paramref name="modKitVersion"/>) and, when it declares one, its minimum host
+        /// (MvcBB) version (<paramref name="minHostVersion"/> vs <paramref name="hostVersion"/>).
+        /// </summary>
+        public static string? GetIncompatibility(string minCoreVersion, string? maxCoreVersion, string? minHostVersion,
+            Version modKitVersion, Version hostVersion)
+        {
+            if (!IsCompatible(minCoreVersion, maxCoreVersion, modKitVersion))
+            {
+                var range = string.IsNullOrWhiteSpace(maxCoreVersion) ? minCoreVersion + " or later" : minCoreVersion + " to " + maxCoreVersion;
+                return $"needs ModKit {range} but this is ModKit {modKitVersion.ToString(3)}";
+            }
+            if (!string.IsNullOrWhiteSpace(minHostVersion)
+                && (!Version.TryParse(minHostVersion, out var minHost) || hostVersion < minHost))
+                return $"needs MvcBB {minHostVersion} or later but this is MvcBB {hostVersion.ToString(3)}";
+            return null;
+        }
     }
 }

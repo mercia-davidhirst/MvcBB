@@ -200,11 +200,16 @@ var app = builder.Build();
 using (var modStartupScope = app.Services.CreateScope())
 {
     var modRepository = modStartupScope.ServiceProvider.GetRequiredService<IModRepository>();
-    var coreVersion = typeof(IApiMod).Assembly.GetName().Version ?? new Version(1, 0, 0, 0);
+    var modKitVersion = typeof(IApiMod).Assembly.GetName().Version ?? new Version(1, 0, 0, 0);
+    var hostVersion = typeof(ModInstallContext).Assembly.GetName().Version ?? new Version(1, 0, 0, 0);
+    var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MvcBB.Mods");
 
     foreach (var mod in apiMods)
     {
-        var isCompatible = ModLoader.IsCompatible(mod.MinCoreVersion, mod.MaxCoreVersion, coreVersion);
+        var problem = ModLoader.GetIncompatibility(mod.MinCoreVersion, mod.MaxCoreVersion, mod.MinAppVersion, modKitVersion, hostVersion);
+        var isCompatible = problem == null;
+        if (!isCompatible)
+            logger.LogWarning("Mod {ModId} {Version} is incompatible: {Problem}", mod.Id, mod.Version, problem);
         var status = isCompatible ? ModStatus.Compatible : ModStatus.Incompatible;
         modRepository.Upsert(mod.Id, mod.Name, mod.Version, mod.MinCoreVersion, mod.MaxCoreVersion, status);
 

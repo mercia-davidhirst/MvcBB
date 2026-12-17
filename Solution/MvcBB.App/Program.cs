@@ -121,10 +121,19 @@ builder.Services.AddHttpClient("MvcBBApi", client =>
 // Connections are recycled regularly so the App never reuses one the API (or
 // IIS) has already closed, and a read that still hits a reset connection is
 // retried once (reads only - see TransientRetryHandler).
-.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+.ConfigurePrimaryHttpMessageHandler(sp =>
 {
-    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-    PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30)
+    var handler = new SocketsHttpHandler
+    {
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30)
+    };
+    // Opt-in: reach a same-server API over loopback instead of its public address.
+    if (builder.Configuration.GetValue<bool>("Api:UseLoopback"))
+        MvcBB.Shared.Services.LoopbackConnector.Apply(handler, new Uri(apiBaseUrl),
+            builder.Configuration["Api:LoopbackAddress"],
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("MvcBB.ApiLoopback"));
+    return handler;
 })
 .AddHttpMessageHandler(() => new MvcBB.App.Services.TransientRetryHandler());
 

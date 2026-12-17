@@ -26,6 +26,14 @@ namespace MvcBB.ModKit
         /// <summary>Highest MvcBB.ModKit version this mod works against, or null for no upper bound.</summary>
         string? MaxCoreVersion { get; }
 
+        /// <summary>
+        /// Optional (ModKit 1.4.0): the lowest MvcBB (host application) version this mod
+        /// needs, for requirements beyond the ModKit contract, such as a newer shared
+        /// helper. Null (the default) means no requirement. Checked in addition to
+        /// <see cref="MinCoreVersion"/>: the mod is Incompatible if either fails.
+        /// </summary>
+        string? MinAppVersion => null;
+
         /// <summary>Registers this mod's own services (repositories, business logic) into the host's container.</summary>
         void ConfigureServices(IServiceCollection services, IConfiguration configuration);
 
