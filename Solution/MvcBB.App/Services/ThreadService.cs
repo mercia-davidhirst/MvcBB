@@ -49,6 +49,11 @@ namespace MvcBB.App.Services
                     ? $"api/threads/board/{boardId}?" + string.Join("&", query)
                     : "api/threads?" + string.Join("&", query);
                 var listResponse = await _httpClient.GetAsync(url);
+                if (boardId.HasValue && listResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    // The board doesn't exist or isn't visible to the caller.
+                    throw new NotFoundException($"Board {boardId} not found");
+                }
                 listResponse.EnsureSuccessOrSessionExpired();
                 var listContent = await listResponse.Content.ReadAsStringAsync();
                 return JsonSerializer.Deserialize<ThreadListResponse>(listContent, _jsonOptions)

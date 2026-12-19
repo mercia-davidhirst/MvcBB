@@ -61,8 +61,16 @@ namespace MvcBB.App.Controllers
         [HttpGet]
         public async Task<IActionResult> GetRecentThreads(int boardId, int maxCount = 5)
         {
-            var result = await _threadService.GetThreadsAsync(boardId, page: 1, pageSize: maxCount);
-            return PartialView("~/Views/Shared/Components/ThreadList/Default.cshtml", result.Threads);
+            try
+            {
+                var result = await _threadService.GetThreadsAsync(boardId, page: 1, pageSize: maxCount);
+                return PartialView("~/Views/Shared/Components/ThreadList/Default.cshtml", result.Threads);
+            }
+            catch (NotFoundException)
+            {
+                // Unknown or hidden board (deleted, stale link, or probing).
+                return NotFound();
+            }
         }
 
         [Authorize(Policy = "ManageBoards")]

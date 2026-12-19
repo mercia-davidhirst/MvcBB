@@ -509,6 +509,22 @@ public.
 
 ## Release history
 
+### v1.6.4
+
+Changes:
+
+- **Missing boards no longer log an error.** The lazily loaded "recent
+  threads" panel on the board listing asks the API for a board's threads.
+  When that board doesn't exist or isn't visible to the visitor (deleted,
+  a stale link, or a bot probing ids), the API correctly answers 404, but the
+  App turned that into an unhandled exception and logged an error. The App
+  now treats it as "not found" and returns a plain 404 for that request,
+  matching how a missing thread is handled. Other API failures are still
+  reported as errors. Covered by new unit tests.
+
+Upgrading from v1.6.3: deploy the new App build. No API, database or
+configuration changes are required.
+
 ### v1.6.3
 
 Changes:
