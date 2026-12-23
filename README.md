@@ -509,6 +509,24 @@ public.
 
 ## Release history
 
+### v1.6.5
+
+Fixes:
+
+- **A 503 from the API no longer breaks every page.** The layout reads the
+  display settings (site name, logo, time zone and so on) and the list of
+  enabled mods from the API on every page. When the API answered 503 or timed
+  out (for example while it was starting up or its app pool was recycling),
+  that turned into an unhandled exception and an error page for every
+  visitor. The App now keeps the last display settings and enabled-mod list it
+  loaded successfully and uses them while the API is unavailable, falling back
+  to the default settings and no mods if it has nothing yet, and logs a
+  warning instead of an error. The next request asks the API again, so the
+  site recovers by itself once the API is back.
+
+Upgrading from v1.6.4: deploy the new App build. No API, database or
+configuration changes are required.
+
 ### v1.6.4
 
 Changes:

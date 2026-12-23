@@ -22,8 +22,15 @@ namespace MvcBB.App.Services
             PropertyNameCaseInsensitive = true
         };
 
-        public ModsService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor, IMemoryCache cache)
+        private readonly ILogger<ModsService>? _logger;
+
+        // Last enabled-mod list fetched successfully; fallback while the API is down.
+        private static HashSet<string>? _lastKnownEnabledModIds;
+
+        public ModsService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor, IMemoryCache cache,
+            ILogger<ModsService>? logger = null)
         {
+            _logger = logger;
             _httpClient = httpClientFactory.CreateClient("MvcBBApi");
             _httpContextAccessor = httpContextAccessor;
             _cache = cache;
@@ -56,14 +63,27 @@ namespace MvcBB.App.Services
             if (_cache.TryGetValue(ModCacheKeys.EnabledModIds, out HashSet<string>? cached) && cached != null)
                 return cached;
 
-            var response = await _httpClient.GetAsync("api/mods/enabled");
-            response.EnsureSuccessStatusCode();
+            try
+            {
+                var response = await _httpClient.GetAsync("api/mods/enabled");
+                response.EnsureSuccessStatusCode();
 
-            var content = await response.Content.ReadAsStringAsync();
-            var enabledIds = JsonSerializer.Deserialize<HashSet<string>>(content, _jsonOptions) ?? new HashSet<string>();
+                var content = await response.Content.ReadAsStringAsync();
+                var enabledIds = JsonSerializer.Deserialize<HashSet<string>>(content, _jsonOptions) ?? new HashSet<string>();
 
-            _cache.Set(ModCacheKeys.EnabledModIds, enabledIds, CacheDuration);
-            return enabledIds;
+                _cache.Set(ModCacheKeys.EnabledModIds, enabledIds, CacheDuration);
+                _lastKnownEnabledModIds = enabledIds;
+                return enabledIds;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                // API unavailable: the layout calls this on every page, so fall back
+                // to the last good list (or none) rather than failing the page. The
+                // fallback isn't cached, so the next request tries the API again.
+                _logger?.LogWarning(ex, "Could not load enabled mods from the API; using {Source}.",
+                    _lastKnownEnabledModIds != null ? "last known list" : "an empty list");
+                return _lastKnownEnabledModIds ?? new HashSet<string>();
+            }
         }
 
         private void AttachAdminToken()

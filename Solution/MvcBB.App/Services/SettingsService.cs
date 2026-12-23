@@ -17,20 +17,42 @@ namespace MvcBB.App.Services
             PropertyNameCaseInsensitive = true
         };
 
-        public SettingsService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor)
+        private readonly ILogger<SettingsService>? _logger;
+
+        // Last display settings fetched successfully, shared by all requests. Used
+        // as a fallback so the layout (which needs these on every page) keeps
+        // rendering while the API is restarting, recycling or briefly overloaded.
+        private static DisplaySettings? _lastKnownDisplaySettings;
+
+        public SettingsService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor,
+            ILogger<SettingsService>? logger = null)
         {
             _httpClient = httpClientFactory.CreateClient("MvcBBApi");
             _httpContextAccessor = httpContextAccessor;
+            _logger = logger;
         }
 
         public async Task<DisplaySettings> GetDisplaySettingsAsync()
         {
-            var response = await _httpClient.GetAsync("api/settings/display");
-            response.EnsureSuccessStatusCode();
+            try
+            {
+                var response = await _httpClient.GetAsync("api/settings/display");
+                response.EnsureSuccessStatusCode();
 
-            var content = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<DisplaySettings>(content, _jsonOptions)
-                ?? new DisplaySettings();
+                var content = await response.Content.ReadAsStringAsync();
+                var settings = JsonSerializer.Deserialize<DisplaySettings>(content, _jsonOptions)
+                    ?? new DisplaySettings();
+                _lastKnownDisplaySettings = settings;
+                return settings;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                // API unavailable (e.g. 503 while starting up): don't take every page
+                // down with it. Fall back to the last good copy, or defaults.
+                _logger?.LogWarning(ex, "Could not load display settings from the API; using {Source}.",
+                    _lastKnownDisplaySettings != null ? "last known settings" : "defaults");
+                return _lastKnownDisplaySettings ?? new DisplaySettings();
+            }
         }
 
         public async Task UpdateDisplaySettingsAsync(DisplaySettings settings)
@@ -42,6 +64,7 @@ namespace MvcBB.App.Services
 
             var response = await _httpClient.PutAsync("api/settings/display", content);
             response.EnsureSuccessOrSessionExpired();
+            _lastKnownDisplaySettings = settings;
         }
 
         public async Task<PasswordPolicy> GetPasswordPolicyAsync()
